@@ -1,6 +1,6 @@
-# Manga Typesetter
+# Potato Typer
 
-Yet another manga typesetter. A browser-based editor for cleaning and typesetting manga pages, backed by a small local Python server.
+Yet another manga typesetter, but CPU powered. Clean and typeset manga pages on any laptop, no GPU and no Adobe Photoshop needed. A browser-based editor backed by a small local Python server.
 
 ## Features
 
@@ -10,7 +10,7 @@ Yet another manga typesetter. A browser-based editor for cleaning and typesettin
 - **Typesetting**: canvas editor with word wrapping, CJK support and your own fonts
 - **Export** of finished pages
 
-Runs on CPU, no GPU needed.
+Everything runs on CPU: built and tested on a 2-core laptop with integrated graphics.
 
 ## Getting started
 

@@ -1,4 +1,4 @@
-"""Saved image library for Manga Typesetter.
+"""Saved image library for Potato Typer.
 
 Images you add (png, jpg, gif, webp, bmp, svg) are stored on disk, so they are still there
 after the server is closed and opened again. Files are named by their content, so adding the

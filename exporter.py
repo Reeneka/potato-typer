@@ -1,4 +1,4 @@
-"""Final page export for Manga Typesetter.
+"""Final page export for Potato Typer.
 
 Builds the finished page from the ORIGINAL file (plus the cleaned pixels, any pictures placed on
 the page, and a transparent layer of typeset text) and saves it in the original format, keeping

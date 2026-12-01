@@ -1,4 +1,4 @@
-"""Local HTTP server backend for Manga Typesetter.
+"""Local HTTP server backend for Potato Typer.
 
 Provides API endpoints for text cleaning / inpainting, manga-ocr Japanese extraction,
 font listing, engine status, and serves the web editor interface.

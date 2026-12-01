@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ===================================================
-echo               Manga Typesetter
+echo                 Potato Typer
 echo ===================================================
 echo.
 

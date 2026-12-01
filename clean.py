@@ -1,4 +1,4 @@
-"""Text cleaning and inpainting module for Manga Typesetter.
+"""Text cleaning and inpainting module for Potato Typer.
 
 Supports fast morphological + Telea inpainting (OpenCV), deep learning inpainting
 (LaMa via simple-lama-inpainting), and a LaMa finetuned on manga (manga_lama.py).
