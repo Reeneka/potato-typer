@@ -1,0 +1,4548 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manga Typesetter</title>
+    <style>
+      :root {
+        --bg: #dde2e8;
+        --panel: #f6f7f9;
+        --line: #c9d0d9;
+        --ink: #1d2430;
+        --mute: #5d6877;
+        --accent: #2f6fed;
+        --accent-hover: #1e5ad6;
+        --danger: #c0392b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+
+      body {
+        font: 14px / 1.4 system-ui, "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      /* ---------- Top Toolbar ---------- */
+      header {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+
+      header .sp {
+        flex: 1;
+      }
+
+      /* ---------- Main Layout ---------- */
+      main {
+        display: grid;
+        grid-template-columns: 1fr 310px;
+        min-height: 0;
+      }
+
+      #stage {
+        overflow: auto;
+        padding: 16px;
+        position: relative;
+      }
+
+      canvas {
+        display: block;
+        margin: 0 auto;
+        background: #fff;
+        box-shadow: 0 1px 6px #0003;
+        cursor: crosshair;
+      }
+
+      #empty {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--mute);
+        text-align: center;
+        padding: 24px;
+      }
+
+      /* ---------- Sidebar Controls ---------- */
+      aside {
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        overflow: auto;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      h2 {
+        font-size: 14px;
+        margin: 0;
+        font-weight: 650;
+      }
+
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        color: var(--mute);
+        font-size: 12.5px;
+      }
+
+      label.row {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      /* ---------- Form Controls & Buttons ---------- */
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+        color: var(--ink);
+      }
+
+      input[type="text"],
+      input[type="number"],
+      select,
+      textarea {
+        width: 100%;
+        padding: 5px 7px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: #fff;
+      }
+
+      input[type="color"] {
+        width: 100%;
+        height: 30px;
+        padding: 2px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: #fff;
+      }
+
+      textarea {
+        min-height: 80px;
+        resize: vertical;
+      }
+
+      #f_source {
+        min-height: 60px;
+        font-family: "Meiryo", "Hiragino Sans", "MS Gothic", sans-serif;
+        background: #fbfcfe;
+      }
+
+      button,
+      .btn {
+        padding: 5px 11px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: #fff;
+        cursor: pointer;
+      }
+
+      button:hover,
+      .btn:hover {
+        border-color: var(--accent);
+      }
+
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+
+      button.primary:hover {
+        background: var(--accent-hover);
+      }
+
+      button.danger {
+        color: var(--danger);
+      }
+
+      .page-jump {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      #pageNum {
+        width: 3.6em;
+        text-align: center;
+        padding: 4px 6px;
+      }
+
+      #brushBar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        margin-bottom: 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+
+      #brushBar input[type="range"] {
+        width: 110px;
+      }
+
+      .lib-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .lib-item {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+        padding: 4px;
+        cursor: pointer;
+      }
+
+      .lib-item:hover {
+        border-color: var(--accent);
+      }
+
+      .lib-item img {
+        display: block;
+        width: 100%;
+        height: 70px;
+        object-fit: contain;
+      }
+
+      .lib-del {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        padding: 0 6px;
+        line-height: 1.3;
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+      }
+
+      .tab-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .store-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 6px;
+        align-items: start;
+      }
+
+      .store-row textarea {
+        min-height: 0;
+        resize: none;
+        overflow: hidden;
+      }
+
+      .store-tag {
+        padding-top: 6px;
+        color: var(--mute);
+        font-size: 12px;
+        min-width: 26px;
+      }
+
+      #storeList {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .hint {
+        color: var(--mute);
+        font-size: 12.5px;
+        margin: 0;
+      }
+
+      input[type="file"] {
+        display: none;
+      }
+
+      /* While cloning, the paint-and-clean controls don't apply */
+      #brushBar.cloning .paint-only {
+        display: none;
+      }
+
+      /* ---------- Styling part of the text ---------- */
+      .part {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        border: 1px solid var(--accent);
+        border-radius: 6px;
+      }
+      .part .hint {
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+
+      /* ---------- Keyboard shortcut help ---------- */
+      #keysDlg {
+        max-width: min(760px, calc(100vw - 32px));
+        max-height: calc(100vh - 64px);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px 20px;
+        color: var(--ink);
+        background: var(--panel);
+      }
+      #keysDlg::backdrop {
+        background: #0005;
+      }
+      #keysDlg .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 4px 28px;
+      }
+      #keysDlg h3 {
+        font-size: 13px;
+        margin: 12px 0 4px;
+        grid-column: 1 / -1;
+      }
+      #keysDlg .k {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        padding: 2px 0;
+        border-bottom: 1px dotted var(--line);
+      }
+      kbd {
+        font: 12px ui-monospace, Consolas, monospace;
+        padding: 1px 5px;
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: #fff;
+        white-space: nowrap;
+      }
+
+      @media (max-width: 800px) {
+        main {
+          grid-template-columns: 1fr;
+          grid-template-rows: 60vh auto;
+        }
+
+        aside {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Top Toolbar -->
+    <header>
+      <label class="btn" style="flex-direction: row; color: var(--ink)">
+        Open folder
+        <input id="fDir" type="file" webkitdirectory multiple />
+      </label>
+
+      <button id="bPrev" aria-label="Previous page">&larr;</button>
+      <span class="page-jump">
+        <input id="pageNum" type="text" inputmode="numeric" autocomplete="off" disabled aria-label="Go to page" title="Type a page number and press Enter" />
+        <span id="pageTotal" class="hint">No pages</span>
+      </span>
+      <button id="bNext" aria-label="Next page">&rarr;</button>
+
+      <button id="bZip" class="primary">Save as zip</button>
+      <button id="bExport">Export this page</button>
+      <button id="bExportClean">Save cleaned page</button>
+
+      <button id="bOcrAll" title="Run Japanese OCR on all boxes on this page">OCR all</button>
+      <button id="bOcrCleanAll" title="OCR Japanese text and inpaint clean all boxes">OCR & clean all</button>
+      <button id="bCleanAll">Clean all boxes</button>
+      <button id="bUndoClean">Undo clean</button>
+      <button id="bBrush" title="Paint over text to clean only that part">Brush</button>
+      <button id="bAutoClean" title="Find all text on this page and clean it (this page only)">Auto clean page</button>
+
+      <label class="row">
+        Engine
+        <select id="engine" style="width: auto">
+          <option value="opencv">Fast (OpenCV)</option>
+          <option value="lama">Better (LaMa)</option>
+          <option value="manga">Best for manga (manga LaMa)</option>
+        </select>
+      </label>
+
+      <span id="status" class="hint" role="status"></span>
+      <span class="sp"></span>
+
+      <label class="row" title="Keys 1, 2, 3 pick this while no box is selected">
+        New boxes
+        <select id="newType" style="width: auto"></select>
+      </label>
+      <button id="bKeys" type="button" title="Keyboard shortcuts (?)">Keys ?</button>
+
+      <label class="row" title="After you draw a box, read its Japanese text and clean it automatically. Sound effects are skipped so you can keep the original.">
+        <input id="autoOcr" type="checkbox" />
+        Auto read &amp; clean
+      </label>
+
+      <label class="row">
+        Zoom
+        <input id="zoom" type="range" min="10" max="400" value="100" style="width: 110px" />
+      </label>
+    </header>
+
+    <!-- Main Workspace -->
+    <main>
+      <div id="stage">
+        <div id="brushBar" hidden>
+          <button id="bPaint" type="button" class="primary">Paint</button>
+          <button id="bErase" type="button">Erase</button>
+          <button id="bClone" type="button" title="Clone stamp: Alt+click a clean spot, then paint to copy it over the text, pixel for pixel (S)">Clone</button>
+          <input id="brushSize" type="range" min="4" max="120" value="24" aria-label="Brush size" />
+          <span id="brushSizeVal">24</span>
+          <span id="cloneOpts" class="row" hidden>
+            <label class="row" title="On: after the first stroke, the source moves with your brush at the same distance, like Photoshop. Off: every stroke starts again from the spot you Alt+clicked.">
+              <input id="cloneAligned" type="checkbox" checked /> Aligned
+            </label>
+            <label class="row" title="Moves the source by a few pixels so the screentone dots and lines continue exactly into the spot you paint">
+              <input id="cloneSnap" type="checkbox" checked /> Snap to pattern
+            </label>
+            <span class="hint">Alt+click = copy from here</span>
+          </span>
+          <label class="row paint-only" title="Extra pixels erased around the painted area. Raise it if a thin ring of the old outline is left.">
+            Grow
+            <input id="brushGrow" type="number" min="0" max="15" step="1" value="2" style="width: 4em" />
+          </label>
+          <label class="row paint-only" title="Copy matching screentone and hatching from nearby first. LaMa only redraws what could not be matched.">
+            <input id="brushTexture" type="checkbox" checked />
+            Copy screentone first
+          </label>
+          <button id="bDetectText" type="button" class="paint-only" title="Find the text on this page and paint it, so you can fix it before cleaning">Detect text</button>
+          <button id="bCleanPaint" type="button" class="primary paint-only">Clean painted area</button>
+          <button id="bClearPaint" type="button" class="paint-only">Clear</button>
+          <button id="bDonePaint" type="button">Done</button>
+        </div>
+        <canvas id="cv" hidden></canvas>
+        <div id="empty">
+          <p>Open a folder of page images to start.</p>
+        </div>
+      </div>
+
+      <!-- Properties & Settings Sidebar -->
+      <aside>
+        <div class="tabs" role="tablist">
+          <button id="tabDetailBtn" type="button" role="tab" aria-selected="true" class="primary">Text Box Detail</button>
+          <button id="tabStorageBtn" type="button" role="tab" aria-selected="false">Text Storage</button>
+          <button id="tabImagesBtn" type="button" role="tab" aria-selected="false">Images</button>
+        </div>
+
+        <div id="tabDetail" class="tab-pane">
+        <section id="defaultsSection">
+          <h2>Defaults for new boxes</h2>
+          <div id="defaultFonts"></div>
+          <label class="row">
+            <input id="dUpper" type="checkbox" /> Uppercase for new boxes
+          </label>
+          <label>
+            Clean mode
+            <select id="dCmode">
+              <option value="auto">Auto</option>
+              <option value="dark">Dark text</option>
+              <option value="light">Light text</option>
+              <option value="all">Whole box</option>
+            </select>
+          </label>
+          <div class="two">
+            <label>
+              Outline width
+              <input id="dOutline" type="number" min="0" max="30" step="0.5" />
+            </label>
+            <label>
+              Outline color
+              <input id="dOutlineColor" type="color" />
+            </label>
+          </div>
+          <button id="bRefresh" type="button">Refresh fonts</button>
+        </section>
+
+        <section id="noSel" style="display: none"></section>
+
+        <section id="boxPanel" hidden>
+          <h2>Selected box</h2>
+
+          <label>
+            Use
+            <select id="f_type"></select>
+          </label>
+
+          <!-- Source Japanese OCR Text Field -->
+          <label>
+            Source text
+            <textarea id="f_source"></textarea>
+          </label>
+          <div class="two">
+            <button id="bCopySource" type="button" title="Copy Japanese text to clipboard">Copy JP</button>
+            <button id="bUseSource" type="button" title="Copy Japanese text into the main translation field below">Use as text</button>
+          </div>
+
+          <!-- Translated English Text Field -->
+          <label>
+            Text
+            <textarea id="f_text"></textarea>
+          </label>
+          <p class="hint" id="partTip">Tip: select part of the text to give it its own font, size or color.</p>
+
+          <!-- Shown while part of the text is selected: these change only that part -->
+          <div id="partPanel" class="part" hidden>
+            <div class="hint" id="partInfo"></div>
+            <div class="two">
+              <label>
+                Font
+                <select id="p_font"></select>
+              </label>
+              <label title="Font size in px for the selected text. Leave empty to follow the box. Ctrl+] bigger, Ctrl+[ smaller">
+                Size (px)
+                <input id="p_size" type="number" min="4" max="400" step="1" placeholder="same as box" />
+              </label>
+              <label>
+                Color
+                <input id="p_color" type="color" />
+              </label>
+              <label>
+                &nbsp;
+                <button id="p_reset" type="button" title="Ctrl+Space">Make plain</button>
+              </label>
+            </div>
+          </div>
+
+          <label>
+            Font
+            <select id="f_font"></select>
+          </label>
+
+          <div class="two">
+            <label>
+              Size (0 = auto fit)
+              <input id="f_size" type="number" min="0" max="400" step="1" />
+            </label>
+            <label>
+              Line spacing
+              <input id="f_lineH" type="number" min="0.6" max="2" step="0.05" />
+            </label>
+            <label>
+              Align
+              <select id="f_align">
+                <option value="center">Center</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <label>
+              Outline width
+              <input id="f_outline" type="number" min="0" max="30" step="0.5" />
+            </label>
+            <label>
+              Outline color
+              <input id="f_outlineColor" type="color" />
+            </label>
+            <label>
+              Text color
+              <input id="f_color" type="color" />
+            </label>
+            <label>
+              Color style
+              <select id="f_fill">
+                <option value="solid">Solid</option>
+                <option value="gradient">4-corner gradient</option>
+              </select>
+            </label>
+            <label>
+              Cover old text
+              <select id="f_clear">
+                <option value="none">None</option>
+                <option value="rect">White rectangle</option>
+                <option value="rectBorder">White rectangle, black border</option>
+                <option value="flower1">Flower, 6 petals</option>
+                <option value="flower2">Flower, 9 petals</option>
+                <option value="flower3">Flower, 14 petals</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Each corner of the box gets its own color; the text blends smoothly between them -->
+          <div id="gradRow" class="two" hidden>
+            <label>Top left<input id="f_g0" type="color" /></label>
+            <label>Top right<input id="f_g1" type="color" /></label>
+            <label>Bottom left<input id="f_g2" type="color" /></label>
+            <label>Bottom right<input id="f_g3" type="color" /></label>
+            <label style="grid-column: 1 / -1" title="How wide the soft edge between the corner colors is. Low = each corner keeps its own color, high = colors mix across the whole text.">
+              <span>Blend <span id="f_gBlendVal"></span></span>
+              <input id="f_gBlend" type="range" min="0" max="100" step="1" />
+            </label>
+          </div>
+
+          <label>
+            Curve
+            <input id="f_curve" type="range" min="-100" max="100" step="1" />
+          </label>
+          <div class="two">
+            <label>
+              Curve amount
+              <input id="f_curveNum" type="number" min="-100" max="100" step="1" />
+            </label>
+            <label>
+              &nbsp;
+              <button id="bCurve0" type="button">Reset curve</button>
+            </label>
+          </div>
+
+          <div class="two">
+            <label>
+              Rotation
+              <input id="f_rot" type="number" min="-180" max="180" step="1" />
+            </label>
+            <label>
+              &nbsp;
+              <button id="bRot0" type="button">Reset rotation</button>
+            </label>
+          </div>
+
+          <label class="row">
+            <input id="f_upper" type="checkbox" /> Uppercase
+          </label>
+
+          <div class="two">
+            <label>
+              Clean old text
+              <select id="f_cmode">
+                <option value="auto">Auto</option>
+                <option value="dark">Dark text</option>
+                <option value="light">Light text</option>
+                <option value="all">Whole box</option>
+              </select>
+            </label>
+            <label>
+              Grow mask (px)
+              <input id="f_grow" type="number" min="0" max="15" step="1" />
+            </label>
+          </div>
+
+          <!-- OCR and Cleaning Actions -->
+          <div class="two">
+            <button id="bOcr" type="button" class="primary" title="Extract Japanese text from this box">OCR box</button>
+            <button id="bOcrClean" type="button" title="Extract Japanese text and inpaint clean this box">OCR & clean</button>
+          </div>
+
+          <button id="bClean" type="button">Clean this box</button>
+          <div class="two">
+            <button id="bDup">Duplicate</button>
+            <button id="bDel" class="danger">Delete</button>
+          </div>
+        </section>
+        <section id="imagePanel" hidden>
+          <h2>Image</h2>
+          <label>
+            Opacity
+            <input id="i_opacity" type="range" min="5" max="100" step="1" />
+          </label>
+          <div class="two">
+            <label>
+              Rotation
+              <input id="i_rot" type="number" min="-180" max="180" step="1" />
+            </label>
+            <label>
+              &nbsp;
+              <button id="i_rot0" type="button">Reset rotation</button>
+            </label>
+          </div>
+          <div class="two">
+            <button id="i_flipX" type="button">Flip left-right</button>
+            <button id="i_flipY" type="button">Flip up-down</button>
+          </div>
+          <div class="two">
+            <label>
+              Brightness
+              <input id="i_bright" type="number" min="-100" max="100" step="5" />
+            </label>
+            <label>
+              Contrast
+              <input id="i_contrast" type="number" min="-100" max="100" step="5" />
+            </label>
+          </div>
+          <label class="row"><input id="i_gray" type="checkbox" /> Black and white</label>
+          <label class="row"><input id="i_lock" type="checkbox" /> Keep proportions when resizing</label>
+          <div class="two">
+            <label>Crop left %<input id="i_crop_l" type="number" min="0" max="45" step="1" /></label>
+            <label>Crop right %<input id="i_crop_r" type="number" min="0" max="45" step="1" /></label>
+            <label>Crop top %<input id="i_crop_t" type="number" min="0" max="45" step="1" /></label>
+            <label>Crop bottom %<input id="i_crop_b" type="number" min="0" max="45" step="1" /></label>
+          </div>
+          <div class="two">
+            <button id="iDup" type="button">Duplicate</button>
+            <button id="iDel" type="button" class="danger">Delete</button>
+          </div>
+        </section>
+        </div>
+
+        <div id="tabStorage" class="tab-pane" hidden>
+          <section>
+            <div class="two">
+              <button id="bStoreCopy" type="button">Copy all</button>
+              <button id="bStoreClear" type="button" class="danger">Clear all</button>
+            </div>
+            <label class="row" title="Put a line like Page 3 before the first bubble of each page when copying.">
+              <input id="storePageLines" type="checkbox" checked /> Add "Page X" lines when copying
+            </label>
+            <div id="storeList"></div>
+          </section>
+        </div>
+
+        <div id="tabImages" class="tab-pane" hidden>
+          <section>
+            <label class="btn" style="flex-direction: row; color: var(--ink)">
+              Add images
+              <input id="libFile" type="file" accept="image/*,.svg" multiple />
+            </label>
+            <label class="row" title="When saving, pictures placed on a page get that page's sharpness and grain, so they never look cleaner than the scan.">
+              <input id="libMatch" type="checkbox" checked /> Match page quality when saving
+            </label>
+            <div id="libGrid" class="lib-grid"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+
+    <dialog id="keysDlg">
+      <h2>Keyboard shortcuts</h2>
+      <p class="hint">Letter keys work while you are not typing in a field. Press Esc to leave a field first.</p>
+      <div class="cols">
+        <h3>General</h3>
+        <div class="k"><span>Show this list</span><span><kbd>?</kbd> or <kbd>F1</kbd></span></div>
+        <div class="k"><span>Undo / redo box changes</span><span><kbd>Ctrl+Z</kbd> or <kbd>Ctrl+Y</kbd> <kbd>Ctrl+Shift+Z</kbd></span></div>
+        <div class="k"><span>Next / previous page</span><span><kbd>PageDown</kbd> <kbd>PageUp</kbd> or <kbd>Alt+→</kbd> <kbd>Alt+←</kbd></span></div>
+        <div class="k"><span>Previous / next page (no box selected, not brushing)</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
+        <div class="k"><span>Scroll the page, hold; Shift = faster (no box selected, not brushing)</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
+        <div class="k"><span>Export this page</span><span><kbd>Ctrl+S</kbd></span></div>
+        <div class="k"><span>Save all as zip</span><span><kbd>Ctrl+Shift+S</kbd></span></div>
+        <div class="k"><span>Zoom in / out / fit</span><span><kbd>Ctrl+=</kbd> <kbd>Ctrl+-</kbd> or <kbd>Ctrl+0</kbd></span></div>
+        <div class="k"><span>Pan the page</span><span><kbd>Hold Space + drag</kbd></span></div>
+        <div class="k"><span>Brush on / off</span><span><kbd>B</kbd></span></div>
+        <div class="k"><span>Brush size (while brushing)</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
+        <div class="k"><span>Brush tool: paint / erase / clone</span><span><kbd>P</kbd> <kbd>E</kbd> <kbd>S</kbd></span></div>
+        <div class="k"><span>Clone: pick the spot to copy from</span><span><kbd>Alt+click</kbd></span></div>
+        <div class="k"><span>Undo the last clean or clone stroke (while brushing)</span><span><kbd>Ctrl+Z</kbd></span></div>
+        <div class="k"><span>Leave a text field, then deselect</span><span><kbd>Esc</kbd></span></div>
+        <h3>Boxes</h3>
+        <div class="k"><span>Select next / previous box</span><span><kbd>Tab</kbd> <kbd>Shift+Tab</kbd></span></div>
+        <div class="k"><span>Use: Dialogue / Narration / SFX</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></div>
+        <div class="k"><span>(no box selected: sets New boxes)</span><span></span></div>
+        <div class="k"><span>Move 1px / 10px</span><span><kbd>Arrows</kbd> or <kbd>Shift+Arrows</kbd></span></div>
+        <div class="k"><span>Delete box</span><span><kbd>Delete</kbd> or <kbd>Backspace</kbd></span></div>
+        <div class="k"><span>Duplicate</span><span><kbd>Ctrl+D</kbd></span></div>
+        <div class="k"><span>Copy / paste box (works across pages)</span><span><kbd>Ctrl+C</kbd> <kbd>Ctrl+V</kbd></span></div>
+        <div class="k"><span>Rotate 1° (Shift 15°)</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
+        <div class="k"><span>Reset rotation</span><span><kbd>R</kbd></span></div>
+        <h3>Text of the selected box</h3>
+        <div class="k"><span>Edit text</span><span><kbd>Enter</kbd> or <kbd>F2</kbd></span></div>
+        <div class="k"><span>Text size bigger / smaller (Shift ×5)</span><span><kbd>=</kbd> <kbd>-</kbd></span></div>
+        <div class="k"><span>Auto fit size</span><span><kbd>0</kbd></span></div>
+        <div class="k"><span>Next / previous font</span><span><kbd>F</kbd> <kbd>Shift+F</kbd></span></div>
+        <div class="k"><span>Uppercase on / off</span><span><kbd>U</kbd></span></div>
+        <div class="k"><span>Align left / center / right</span><span><kbd>A</kbd></span></div>
+        <div class="k"><span>Outline thicker / thinner</span><span><kbd>O</kbd> <kbd>Shift+O</kbd></span></div>
+        <div class="k"><span>Swap text and outline colors</span><span><kbd>X</kbd></span></div>
+        <div class="k"><span>Curve down / up 5 (Shift 20)</span><span><kbd>,</kbd> <kbd>.</kbd></span></div>
+        <div class="k"><span>Reset curve</span><span><kbd>/</kbd></span></div>
+        <h3>Cleaning and OCR</h3>
+        <div class="k"><span>Clean this box / all boxes</span><span><kbd>C</kbd> <kbd>Shift+C</kbd></span></div>
+        <div class="k"><span>OCR this box / all boxes</span><span><kbd>T</kbd> <kbd>Shift+T</kbd></span></div>
+        <div class="k"><span>OCR & clean this box / all</span><span><kbd>Y</kbd> <kbd>Shift+Y</kbd></span></div>
+        <h3>While typing in the Text field</h3>
+        <div class="k"><span>Done typing (back to the page)</span><span><kbd>Ctrl+Enter</kbd> or <kbd>Esc</kbd></span></div>
+        <div class="k"><span>Selected text bigger / smaller</span><span><kbd>Ctrl+]</kbd> <kbd>Ctrl+[</kbd></span></div>
+        <div class="k"><span>Selected text: next font</span><span><kbd>Ctrl+Shift+F</kbd></span></div>
+        <div class="k"><span>Selected text: make plain</span><span><kbd>Ctrl+Space</kbd></span></div>
+        <div class="k"><span>(nothing selected: these change the whole box)</span><span></span></div>
+      </div>
+      <form method="dialog" style="margin-top: 14px; text-align: right"><button class="primary">Close</button></form>
+    </dialog>
+
+    <!-- Application Script -->
+    <script>
+      /** Element shorthand lookup */
+      const $ = (id) => document.getElementById(id);
+
+      const cv = $("cv");
+      const ctx = cv.getContext("2d");
+      const stage = $("stage");
+
+      const TYPES = {
+        dialogue: "Dialogue",
+        narration: "Narration",
+        sfx: "Sound effects",
+      };
+
+      // State variables
+      let img = null;
+      let name = "page";
+      let boxes = [];
+      let sel = null;
+      let zoom = 1;
+      let drag = null;
+      let draft = null;
+
+      let fonts = [];
+      let fam = {};
+      let baseURL = null;
+      let undoStack = [];
+      let pages = [];
+      let cur = -1;
+      let folderName = "typeset";
+
+      const setStatus = (text) => {
+        $("status").textContent = text;
+      };
+
+      // Undo history for the current page, and the selected part of a box's text
+      let hist = { past: [], future: [] };
+      let partRange = null; // { start, end } inside sel.text, or null
+      let spaceDown = false;
+
+      // User preference defaults
+      let defaults = {
+        dialogue: "",
+        narration: "",
+        sfx: "",
+        upper: true,
+      };
+
+      try {
+        Object.assign(defaults, JSON.parse(localStorage.getItem("tsDefaults") || "{}"));
+      } catch (e) {}
+
+      const saveDefaults = () => {
+        try {
+          localStorage.setItem("tsDefaults", JSON.stringify(defaults));
+        } catch (e) {}
+      };
+
+      /* ==========================================================================
+         Font Management
+         ========================================================================== */
+
+      /** Load font files discovered from the local /api/fonts endpoint. */
+      async function loadFonts() {
+        let list = [];
+        try {
+          list = await (await fetch("/api/fonts")).json();
+        } catch (e) {}
+
+        await Promise.all(
+          list.map(async (fontFile) => {
+            if (fam[fontFile]) return;
+            const familyName = "tsf_" + fontFile.replace(/[^a-z0-9]/gi, "_");
+            try {
+              const fontFace = new FontFace(
+                familyName,
+                `url("/fonts/${encodeURIComponent(fontFile)}")`
+              );
+              await fontFace.load();
+              document.fonts.add(fontFace);
+              fam[fontFile] = familyName;
+            } catch (err) {
+              console.warn("Could not load font", fontFile);
+            }
+          })
+        );
+
+        fonts = list.filter((f) => fam[f]);
+        fillFontSelects();
+        render();
+      }
+
+      // A box can pin plain system text; "" means "follow the default for its use"
+      const SYSTEM_FONT = "__system";
+      const defaultFontFor = (type) => defaults[type] || SYSTEM_FONT;
+
+      const fontLabel = (filename) => filename.replace(/\.(ttf|otf|woff2?)$/i, "");
+
+      function fillFontSelects() {
+        const fontItems = fonts.map((f) => [f, fontLabel(f)]);
+        const wrap = $("defaultFonts");
+
+        // Initialize default font pickers per text type if not created yet
+        if (!wrap.children.length) {
+          for (const [key, label] of Object.entries(TYPES)) {
+            const containerLabel = document.createElement("label");
+            containerLabel.append(label + " font");
+
+            const selectEl = document.createElement("select");
+            selectEl.id = "d_" + key;
+            selectEl.onchange = () => {
+              defaults[key] = selectEl.value;
+              saveDefaults();
+              render();
+            };
+
+            containerLabel.append(selectEl);
+            wrap.append(containerLabel);
+          }
+        }
+
+        // Populate default font dropdowns
+        for (const key of Object.keys(TYPES)) {
+          const selectEl = $("d_" + key);
+          selectEl.innerHTML = "";
+          selectEl.add(new Option("System sans-serif", ""));
+          fontItems.forEach(([val, label]) => selectEl.add(new Option(label, val)));
+          selectEl.value = fonts.includes(defaults[key]) ? defaults[key] : "";
+        }
+
+        // Populate box inspector font dropdown
+        const fontSelect = $("f_font");
+        const currentFont = sel ? sel.font : "";
+        fontSelect.innerHTML = "";
+        fontSelect.add(new Option("Follow the default for this use", ""));
+        fontSelect.add(new Option("System sans-serif", SYSTEM_FONT));
+        fontItems.forEach(([val, label]) => fontSelect.add(new Option(label, val)));
+        fontSelect.value = fonts.includes(currentFont) || currentFont === SYSTEM_FONT ? currentFont : "";
+
+        // Font picker for a selected part of the text
+        const partFont = $("p_font");
+        partFont.innerHTML = "";
+        partFont.add(new Option("Same as the box", ""));
+        partFont.add(new Option("System sans-serif", SYSTEM_FONT));
+        fontItems.forEach(([val, label]) => partFont.add(new Option(label, val)));
+        showPartPanel();
+      }
+
+      function familyFor(box) {
+        const font = box.font === SYSTEM_FONT ? "" : box.font || defaults[box.type];
+        return font && fam[font] ? `"${fam[font]}"` : "Arial, sans-serif";
+      }
+
+      /* ==========================================================================
+         Text Layout & Rendering
+         ========================================================================== */
+
+      // Made once: building a segmenter is slow, and wrap() runs many times per redraw
+      const segmenter =
+        typeof Intl !== "undefined" && Intl.Segmenter
+          ? new Intl.Segmenter(undefined, { granularity: "word" })
+          : null;
+
+      // Set by wrap(): true when a (non-Japanese) word had to be split across lines
+      let wrapBroke = false;
+      const CJK = /[\u3000-\u9fff\uff00-\uffef]/;
+
+      /** Word & character wrap text to stay strictly within maxWidth (supports CJK & Latin). */
+      function wrap(text, maxWidth) {
+        wrapBroke = false;
+        if (!text) return [];
+        maxWidth = Math.max(10, maxWidth);
+        const linesOut = [];
+
+        for (const paragraph of text.split("\n")) {
+          if (!paragraph.length) {
+            linesOut.push("");
+            continue;
+          }
+
+          let tokens = [];
+          if (segmenter) {
+            tokens = [...segmenter.segment(paragraph)].map((s) => s.segment);
+          } else {
+            tokens =
+              paragraph.match(
+                /([\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\uff00-\uffef\u4e00-\u9faf\u3400-\u4dbf]|\s+|[^\s\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\uff00-\uffef\u4e00-\u9faf\u3400-\u4dbf]+)/g
+              ) || [paragraph];
+          }
+
+          let currentLine = "";
+          for (let i = 0; i < tokens.length; i++) {
+            const tok = tokens[i];
+            // Skip leading whitespace at start of a line
+            if (!currentLine && /^\s+$/.test(tok)) continue;
+
+            const candidate = currentLine + tok;
+            if (ctx.measureText(candidate).width <= maxWidth) {
+              currentLine = candidate;
+            } else {
+              // Candidate exceeds width. Flush existing line if non-empty
+              if (currentLine) {
+                linesOut.push(currentLine.trimEnd());
+                currentLine = "";
+                if (/^\s+$/.test(tok)) continue;
+              }
+
+              // Check if token itself fits on a new line
+              if (ctx.measureText(tok).width <= maxWidth) {
+                currentLine = tok;
+              } else {
+                // Token is wider than maxWidth (e.g. unbroken CJK sequence or long word): break character by character
+                if (!CJK.test(tok)) wrapBroke = true;
+                for (const ch of tok) {
+                  if (ctx.measureText(currentLine + ch).width <= maxWidth) {
+                    currentLine += ch;
+                  } else {
+                    if (currentLine) linesOut.push(currentLine.trimEnd());
+                    currentLine = ch;
+                  }
+                }
+              }
+            }
+          }
+          if (currentLine) linesOut.push(currentLine.trimEnd());
+        }
+        return linesOut;
+      }
+
+      // Fitting text is the slowest part of a redraw, and boxes rarely change between redraws
+      const layoutCache = new Map();
+
+      /**
+       * Largest size that fits, found by halving the range instead of trying every size.
+       * Auto size first looks for a size where no word is split across lines (narrow and tall
+       * bubbles), and only splits words if even the smallest size cannot avoid it.
+       */
+      function fitSearch(box, minSize, startSize, attempt) {
+        const search = (allowSplit) => {
+          let lo = minSize;
+          let hi = box.size > 0 ? minSize - 1 : startSize; // a fixed size is used as it is
+          let best = null;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            const r = attempt(mid);
+            if (r.fits && (allowSplit || !r.broke)) {
+              best = r.result;
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          }
+          return best;
+        };
+        return (box.size > 0 ? null : search(false)) || search(true) || attempt(minSize).result;
+      }
+
+      /** Compute optimal font size and wrapped lines for a text box. */
+      function layout(box) {
+        if (hasStyles(box)) return layoutStyled(box);
+        const fontFamily = familyFor(box);
+        const text = box.upper ? box.text.toUpperCase() : box.text;
+        const key = [fontFamily, box.size, box.lineH, box.w, box.h, text].join("\u0001");
+        const cached = layoutCache.get(key);
+        if (cached) return cached;
+
+        const minSize = box.size > 0 ? box.size : 6;
+        const startSize =
+          box.size > 0 ? box.size : Math.max(minSize, Math.min(Math.floor(box.h), 150));
+
+        const tried = new Map();
+        const attempt = (size) => {
+          if (tried.has(size)) return tried.get(size);
+          ctx.font = `${size}px ${fontFamily}`;
+          const lines = wrap(text, box.w);
+          const lineHeight = size * box.lineH;
+          const fits =
+            lines.length * lineHeight <= box.h &&
+            lines.every((line) => ctx.measureText(line).width <= box.w + 0.5);
+          const out = { result: { s: size, lines, lh: lineHeight, f: fontFamily }, fits, broke: wrapBroke };
+          tried.set(size, out);
+          return out;
+        };
+
+        const result = fitSearch(box, minSize, startSize, attempt);
+
+        if (layoutCache.size > 400) layoutCache.clear();
+        layoutCache.set(key, result);
+        return result;
+      }
+
+      /* ==========================================================================
+         Mixed fonts, sizes and colors inside one box
+         box.styles is null, or has one entry per character of box.text (same indexes as the
+         Text field): null for plain, or { font, px, color } where any of them may be missing.
+         px is a fixed font size; on an auto-fit box the rest of the text fits around it.
+         (scale, a multiple of the box size, is still read for boxes styled before px existed.)
+         ========================================================================== */
+
+      const hasStyles = (box) =>
+        Array.isArray(box.styles) && box.styles.length === box.text.length && box.styles.some(Boolean);
+
+      const sameStyle = (a, b) =>
+        (a && a.font) === (b && b.font) &&
+        ((a && a.scale) || 1) === ((b && b.scale) || 1) &&
+        (a && a.px) === (b && b.px) &&
+        (a && a.color) === (b && b.color);
+
+      const styleKey = (st) => (st ? `${st.font || ""}|${st.scale || 1}|${st.px || ""}|${st.color || ""}` : "");
+
+      function familyOfStyle(box, st) {
+        if (!st || !st.font) return familyFor(box);
+        if (st.font === SYSTEM_FONT) return "Arial, sans-serif";
+        return fam[st.font] ? `"${fam[st.font]}"` : familyFor(box);
+      }
+
+      /** Same job as layout(), but every run of text can have its own font, size and color. */
+      function layoutStyled(box) {
+        const baseFamily = familyFor(box);
+        const key = [
+          "styled",
+          baseFamily,
+          fonts.length,
+          box.size,
+          box.lineH,
+          box.w,
+          box.h,
+          box.upper,
+          box.text,
+          box.styles.map(styleKey).join(","),
+        ].join("\u0001");
+        const cached = layoutCache.get(key);
+        if (cached) return cached;
+
+        // One entry per drawn character (uppercasing can turn one letter into two)
+        const chars = [];
+        for (let i = 0; i < box.text.length; ) {
+          const ch = String.fromCodePoint(box.text.codePointAt(i));
+          const st = box.styles[i];
+          for (const out of box.upper ? ch.toUpperCase() : ch) chars.push({ c: out, st });
+          i += ch.length;
+        }
+
+        const pxAt = (st, size) => (st && st.px > 0 ? st.px : size * ((st && st.scale) || 1));
+        const fontAt = (st, size) => `${+pxAt(st, size).toFixed(2)}px ${familyOfStyle(box, st)}`;
+
+        /** Runs of same-style characters between a and b. */
+        const runsOf = (a, b, size) => {
+          const runs = [];
+          for (let i = a; i < b; ) {
+            let j = i + 1;
+            while (j < b && sameStyle(chars[j].st, chars[i].st)) j++;
+            let t = "";
+            for (let k = i; k < j; k++) t += chars[k].c;
+            const st = chars[i].st;
+            const font = fontAt(st, size);
+            ctx.font = font;
+            runs.push({ t, font, color: st && st.color, px: pxAt(st, size), w: ctx.measureText(t).width });
+            i = j;
+          }
+          return runs;
+        };
+        const widthOf = (a, b, size) => runsOf(a, b, size).reduce((sum, r) => sum + r.w, 0);
+
+        /** Word wrap, same rules as wrap(), but on character ranges. */
+        let rangesBroke = false;
+        const wrapRanges = (size) => {
+          rangesBroke = false;
+          const maxWidth = Math.max(10, box.w);
+          const out = [];
+          let ps = 0;
+          while (ps <= chars.length) {
+            let pe = ps;
+            while (pe < chars.length && chars[pe].c !== "\n") pe++;
+            if (pe === ps) {
+              out.push([ps, ps]);
+            } else {
+              const para = chars.slice(ps, pe).map((c) => c.c).join("");
+              const pieces = segmenter
+                ? [...segmenter.segment(para)].map((x) => x.segment)
+                : para.match(/\s+|[^\s]+/g) || [para];
+              let lineA = -1;
+              let lineB = -1;
+              const flush = () => {
+                let b = lineB;
+                while (b > lineA && /\s/.test(chars[b - 1].c)) b--;
+                out.push([lineA, b]);
+                lineA = lineB = -1;
+              };
+              let pos = ps;
+              for (const piece of pieces) {
+                const a = pos;
+                const b = pos + [...piece].length;
+                pos = b;
+                const isSpace = /^\s+$/.test(piece);
+                if (lineA < 0 && isSpace) continue;
+                if (widthOf(lineA < 0 ? a : lineA, b, size) <= maxWidth) {
+                  if (lineA < 0) lineA = a;
+                  lineB = b;
+                  continue;
+                }
+                if (lineA >= 0) {
+                  flush();
+                  if (isSpace) continue;
+                }
+                if (widthOf(a, b, size) <= maxWidth) {
+                  lineA = a;
+                  lineB = b;
+                  continue;
+                }
+                // Too long for one line: break it letter by letter
+                if (!CJK.test(piece)) rangesBroke = true;
+                for (let k = a; k < b; k++) {
+                  if (lineA < 0) {
+                    lineA = k;
+                    lineB = k + 1;
+                  } else if (widthOf(lineA, k + 1, size) <= maxWidth) {
+                    lineB = k + 1;
+                  } else {
+                    flush();
+                    lineA = k;
+                    lineB = k + 1;
+                  }
+                }
+              }
+              if (lineA >= 0) flush();
+            }
+            ps = pe + 1;
+          }
+          // A trailing Enter with nothing after it should not add an empty line
+          if (out.length > 1 && chars.length && chars[chars.length - 1].c === "\n") out.pop();
+          return out;
+        };
+
+        const buildLine = ([a, b], size) => {
+          const runs = runsOf(a, b, size);
+          const width = runs.reduce((sum, r) => sum + r.w, 0);
+          let big = null;
+          runs.forEach((r) => {
+            if (!big || r.px > big.px) big = r;
+          });
+          const px = big ? big.px : size;
+          // Text is drawn on its alphabetic baseline so mixed sizes sit on one line;
+          // off moves it from the middle of the line down to that baseline
+          ctx.font = big ? big.font : fontAt(null, size);
+          const m = ctx.measureText("Hg");
+          const off = Number.isFinite(m.fontBoundingBoxAscent)
+            ? (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
+            : px * 0.35;
+          return { runs, width, h: px * box.lineH, off };
+        };
+
+        const minSize = box.size > 0 ? box.size : 6;
+        const startSize = box.size > 0 ? box.size : Math.max(minSize, Math.min(Math.floor(box.h), 150));
+        const tried = new Map();
+        const attempt = (size) => {
+          if (tried.has(size)) return tried.get(size);
+          const lines = wrapRanges(size).map((r) => buildLine(r, size));
+          const total = lines.reduce((sum, l) => sum + l.h, 0);
+          const fits = total <= box.h && lines.every((l) => l.width <= box.w + 0.5);
+          const out = {
+            result: { s: size, f: baseFamily, lh: size * box.lineH, lines, total, styled: true },
+            fits,
+            broke: rangesBroke,
+          };
+          tried.set(size, out);
+          return out;
+        };
+
+        const result = fitSearch(box, minSize, startSize, attempt);
+        if (layoutCache.size > 400) layoutCache.clear();
+        layoutCache.set(key, result);
+        return result;
+      }
+
+      /** Straight lines of styled text, as glyph runs ready for paintText(). */
+      function straightItemsStyled(box, L) {
+        const items = [];
+        let y = L.total > box.h ? box.y : box.y + (box.h - L.total) / 2;
+        for (const line of L.lines) {
+          const mid = y + line.h / 2;
+          let x =
+            box.align === "left"
+              ? box.x
+              : box.align === "right"
+                ? box.x + box.w - line.width
+                : box.x + (box.w - line.width) / 2;
+          for (const run of line.runs) {
+            items.push({ t: run.t, x, y: mid, a: 0, oy: line.off, font: run.font, color: run.color });
+            x += run.w;
+          }
+          y += line.h;
+        }
+        return items;
+      }
+
+      /** Curved version of the above; same arc rules as curvedItems(). */
+      function curvedItemsStyled(box, L) {
+        if (box.h > box.w) return verticalCurveItems(box, L.lines, L.total);
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const theta = (Math.abs(box.curve) / 100) * ((2 * Math.PI) / 3);
+        const isUpward = box.curve > 0;
+        const widest = Math.max(1, ...L.lines.map((l) => l.width));
+        const radius = Math.max(widest / theta, L.total / 2 + L.lh);
+        const sag = radius * (1 - Math.cos(Math.min(Math.PI, widest / radius) / 2));
+        const cyText = cy + (isUpward ? -sag / 2 : sag / 2);
+        let lineTop = cyText - L.total / 2;
+        const items = [];
+
+        for (const line of L.lines) {
+          const dy = lineTop + line.h / 2 - cyText;
+          lineTop += line.h;
+          const r = isUpward ? radius - dy : radius + dy;
+          if (r < 1) continue;
+
+          const glyphs = [];
+          for (const run of line.runs) {
+            ctx.font = run.font;
+            for (const ch of run.t) glyphs.push({ t: ch, w: ctx.measureText(ch).width, font: run.font, color: run.color });
+          }
+          let pos = -glyphs.reduce((sum, g) => sum + g.w, 0) / 2;
+          for (const g of glyphs) {
+            const phi = (pos + g.w / 2) / r;
+            pos += g.w;
+            items.push({
+              t: g.t,
+              x: cx + r * Math.sin(phi),
+              y: isUpward ? cyText + radius - r * Math.cos(phi) : cyText - radius + r * Math.cos(phi),
+              a: isUpward ? phi : -phi,
+              oy: line.off,
+              font: g.font,
+              color: g.color,
+            });
+          }
+        }
+        return items;
+      }
+
+      /**
+       * Keep each character's style in place while the text is edited: the part that changed is
+       * found by comparing the old and new text, and new letters take the style of what they replace
+       * (or of the letter just before them, unless they start with a space).
+       */
+      function remapStyles(styles, oldText, newText) {
+        if (!Array.isArray(styles) || styles.length !== oldText.length) return null;
+        const max = Math.min(oldText.length, newText.length);
+        let p = 0;
+        while (p < max && oldText[p] === newText[p]) p++;
+        let s = 0;
+        while (s < max - p && oldText[oldText.length - 1 - s] === newText[newText.length - 1 - s]) s++;
+        const oldEnd = oldText.length - s;
+        const newEnd = newText.length - s;
+        let inherit = null;
+        if (oldEnd > p) inherit = styles[p];
+        else if (p > 0 && oldText[p - 1] !== "\n" && !/^\s/.test(newText.slice(p, newEnd))) inherit = styles[p - 1];
+        const out = styles.slice(0, p).concat(new Array(newEnd - p).fill(inherit), styles.slice(oldEnd));
+        return out.some(Boolean) ? out : null;
+      }
+
+      const rad = (degrees) => (degrees * Math.PI) / 180;
+
+      /** Execute a drawing routine within the rotated coordinate frame of a box. */
+      function withRot(box, drawFn) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rad(box.rot));
+        ctx.translate(-cx, -cy);
+        drawFn();
+        ctx.restore();
+      }
+
+      /**
+       * A box taller than it is wide curves along its length: the column of lines bows sideways,
+       * like ")" for a positive curve and "(" for a negative one, each line turned to follow it.
+       * lines: [{ runs: [{ t, w, font?, color? }], width, h, off }]
+       */
+      function verticalCurveItems(box, lines, total) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const theta = (Math.abs(box.curve) / 100) * ((2 * Math.PI) / 3);
+        const dir = box.curve > 0 ? 1 : -1;
+        // Lines fan out from the arc's center, so their inner ends are closest together. Spacing the
+        // lines along that inner edge (not the middle) keeps neighbouring lines from running into each other.
+        const widest = Math.max(1, ...lines.map((l) => l.width));
+        const inner = Math.max(1, total / theta);
+        const radius = inner + widest / 2;
+        // Shift by half the bow so the curved column stays centered in the box
+        const sag = radius * (1 - Math.cos(Math.min(Math.PI, total / inner) / 2));
+        ctx.textAlign = "left";
+        const items = [];
+        let top = -total / 2;
+        for (const line of lines) {
+          const phi = (top + line.h / 2) / inner;
+          top += line.h;
+          const px = cx + dir * (radius * Math.cos(phi) - radius + sag / 2);
+          const py = cy + radius * Math.sin(phi);
+          const a = dir * phi;
+          let along = -line.width / 2;
+          for (const run of line.runs) {
+            items.push({
+              t: run.t,
+              x: px + Math.cos(a) * along,
+              y: py + Math.sin(a) * along,
+              a,
+              oy: line.off,
+              font: run.font,
+              color: run.color,
+            });
+            along += run.w;
+          }
+        }
+        return items;
+      }
+
+      /** Work out where each glyph goes when text is curved into an arch or bowl. */
+      function curvedItems(box, layoutResult) {
+        if (box.h > box.w) {
+          const lines = layoutResult.lines.map((t) => {
+            const w = ctx.measureText(t).width;
+            return { runs: [{ t, w }], width: w, h: layoutResult.lh, off: 0 };
+          });
+          return verticalCurveItems(box, lines, lines.length * layoutResult.lh);
+        }
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const theta = (Math.abs(box.curve) / 100) * ((2 * Math.PI) / 3);
+        const isUpward = box.curve > 0;
+        const blockH = layoutResult.lines.length * layoutResult.lh;
+        // Bend the widest line by theta. Using the box width made narrow (vertical) boxes bend far
+        // too hard, and the arc must stay wider than the text stack or the inner lines fold over.
+        const widest = Math.max(1, ...layoutResult.lines.map((l) => ctx.measureText(l).width));
+        const radius = Math.max(widest / theta, blockH / 2 + layoutResult.lh);
+        // Shift by half the arc's dip so the curved text stays centered in the box
+        const sag = radius * (1 - Math.cos(Math.min(Math.PI, widest / radius) / 2));
+        const cyText = cy + (isUpward ? -sag / 2 : sag / 2);
+        const top = cyText - blockH / 2;
+        const items = [];
+
+        layoutResult.lines.forEach((lineText, lineIdx) => {
+          const dy = top + layoutResult.lh * (lineIdx + 0.5) - cyText;
+          const r = isUpward ? radius - dy : radius + dy;
+          if (r < 1) return;
+
+          const chars = [...lineText];
+          const charWidths = chars.map((char) => ctx.measureText(char).width);
+          let currentPos = -charWidths.reduce((sum, w) => sum + w, 0) / 2;
+
+          chars.forEach((char, charIdx) => {
+            const phi = (currentPos + charWidths[charIdx] / 2) / r;
+            currentPos += charWidths[charIdx];
+            items.push({
+              t: char,
+              x: cx + r * Math.sin(phi),
+              y: isUpward ? cyText + radius - r * Math.cos(phi) : cyText - radius + r * Math.cos(phi),
+              a: isUpward ? phi : -phi,
+            });
+          });
+        });
+        return items;
+      }
+
+      /**
+       * Paint glyphs in two passes: every outline first, then every fill.
+       * That way an outline never covers a neighboring letter or the line above it.
+       */
+      function paintText(box, items) {
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        // Items may carry their own font and color (mixed styles) and a baseline offset (oy)
+        const place = (it, draw) => {
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.rotate(it.a);
+          if (it.font) ctx.font = it.font;
+          draw(it.t, it.oy || 0);
+          ctx.restore();
+        };
+        if (box.outline > 0) {
+          ctx.strokeStyle = box.outlineColor || "#ffffff";
+          ctx.lineWidth = box.outline * 2;
+          items.forEach((it) => place(it, (t, oy) => ctx.strokeText(t, 0, oy)));
+        }
+        if (box.fill !== "gradient" || !box.grad) {
+          items.forEach((it) => {
+            ctx.fillStyle = it.color || box.color;
+            place(it, (t, oy) => ctx.fillText(t, 0, oy));
+          });
+          return;
+        }
+        // The gradient covers the letters themselves (not the empty part of the box), and it is
+        // pinned there, so every glyph undoes its own move and turn
+        const area = inkBounds(items) || box;
+        const pattern = ctx.createPattern(gradientTile(box.grad, gradBlendOf(box)), "no-repeat");
+        const toBox = new DOMMatrix()
+          .translateSelf(area.x - GRAD_PAD * (area.w / GRAD_RES), area.y - GRAD_PAD * (area.h / GRAD_RES))
+          .scaleSelf(area.w / GRAD_RES, area.h / GRAD_RES);
+        items.forEach((it) => {
+          pattern.setTransform(
+            new DOMMatrix().rotateSelf((-it.a * 180) / Math.PI).translateSelf(-it.x, -it.y).multiplySelf(toBox)
+          );
+          ctx.fillStyle = it.color || pattern; // a part with its own color keeps it
+          place(it, (t, oy) => ctx.fillText(t, 0, oy));
+        });
+      }
+
+      /** The rectangle the letters actually cover (in box space), or null if there is no ink. */
+      function inkBounds(items) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const fontBefore = ctx.font;
+        for (const it of items) {
+          if (!it.t.trim()) continue;
+          if (it.font) ctx.font = it.font;
+          const m = ctx.measureText(it.t);
+          const y = it.y + (it.oy || 0);
+          x0 = Math.min(x0, it.x - m.actualBoundingBoxLeft);
+          x1 = Math.max(x1, it.x + m.actualBoundingBoxRight);
+          y0 = Math.min(y0, y - m.actualBoundingBoxAscent);
+          y1 = Math.max(y1, y + m.actualBoundingBoxDescent);
+        }
+        ctx.font = fontBefore;
+        if (!(x1 > x0 && y1 > y0)) return null;
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      }
+
+      // How wide the blend between corner colors is, as a share of the lettering (0 = hard split)
+      const DEFAULT_GRAD_BLEND = 30;
+      const gradBlendOf = (box) =>
+        Math.min(100, Math.max(0, Number.isFinite(box.gradBlend) ? box.gradBlend : DEFAULT_GRAD_BLEND));
+
+      /*
+       * 4-corner gradient: a small picture of the corner colors (top-left, top-right, bottom-left,
+       * bottom-right), stretched over the lettering. Each color stays solid in its own quarter and
+       * only blends with its neighbors in a band around the middle lines (blend % wide), so one
+       * changed corner never washes over the others. It is a fixed size whatever the box size, so
+       * one is made per color set and reused. Beyond the lettering it keeps the edge colors.
+       */
+      const GRAD_RES = 64; // size of the box area inside the picture
+      const GRAD_PAD = 128; // extra edge color around it
+      const gradCache = new Map();
+
+      function gradientTile(colors, blend) {
+        const key = colors.join() + "|" + blend;
+        const s0 = 0.5 - blend / 200; // blend band, from here...
+        const s1 = 0.5 + blend / 200; // ...to here
+        let tile = gradCache.get(key);
+        if (tile) return tile;
+
+        const size = GRAD_RES + GRAD_PAD * 2;
+        const layer = () => {
+          const c = document.createElement("canvas");
+          c.width = c.height = size;
+          return c;
+        };
+        const across = (c2d, left, right) => {
+          const g = c2d.createLinearGradient(GRAD_PAD, 0, GRAD_PAD + GRAD_RES, 0);
+          g.addColorStop(s0, left);
+          g.addColorStop(s1, right);
+          return g;
+        };
+
+        tile = layer();
+        const top = tile.getContext("2d");
+        top.fillStyle = across(top, colors[0], colors[1]);
+        top.fillRect(0, 0, size, size);
+
+        // Bottom edge colors, fading in from nothing at the top to full at the bottom
+        const bottomCv = layer();
+        const bottom = bottomCv.getContext("2d");
+        bottom.fillStyle = across(bottom, colors[2], colors[3]);
+        bottom.fillRect(0, 0, size, size);
+        const fade = bottom.createLinearGradient(0, GRAD_PAD, 0, GRAD_PAD + GRAD_RES);
+        fade.addColorStop(s0, "rgba(0,0,0,0)");
+        fade.addColorStop(s1, "rgba(0,0,0,1)");
+        bottom.globalCompositeOperation = "destination-in";
+        bottom.fillStyle = fade;
+        bottom.fillRect(0, 0, size, size);
+
+        top.drawImage(bottomCv, 0, 0);
+
+        if (gradCache.size > 64) gradCache.clear();
+        gradCache.set(key, tile);
+        return tile;
+      }
+
+      // Flower bubbles: scalloped outlines made of curved petals
+      const FLOWERS = {
+        flower1: { petals: 6, depth: 1.55 },
+        flower2: { petals: 9, depth: 1.42 },
+        flower3: { petals: 14, depth: 1.28 },
+      };
+
+      function flowerPath(box, petals, depth) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const step = (2 * Math.PI) / petals;
+        // Each curve reaches halfway to its control point, so shrink the base shape to keep petals inside the box
+        const reach = (Math.cos(step / 2) + depth) / 2;
+        const a = box.w / 2 / reach;
+        const b = box.h / 2 / reach;
+        const at = (angle, r) => [cx + a * r * Math.cos(angle), cy + b * r * Math.sin(angle)];
+        const start = -Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(...at(start, 1));
+        for (let i = 0; i < petals; i++) {
+          const [qx, qy] = at(start + step * (i + 0.5), depth);
+          const [ex, ey] = at(start + step * (i + 1), 1);
+          ctx.quadraticCurveTo(qx, qy, ex, ey);
+        }
+        ctx.closePath();
+      }
+
+      /** Paint the white cover shape (rectangle, bordered rectangle, or flower bubble). */
+      function drawCover(box) {
+        if (!box.clear || box.clear === "none") return;
+        const border = Math.max(2, Math.min(box.w, box.h) * 0.012);
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = border;
+        ctx.lineJoin = "round";
+        if (box.clear === "rect") {
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+        } else if (box.clear === "rectBorder") {
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeRect(box.x + border / 2, box.y + border / 2, box.w - border, box.h - border);
+        } else if (FLOWERS[box.clear]) {
+          flowerPath(box, FLOWERS[box.clear].petals, FLOWERS[box.clear].depth);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      /** Draw a single text box (background cover, outline, and text). */
+      function drawBox(fullBox) {
+        if (isImage(fullBox)) return; // pictures are drawn by drawImageBox
+        withRot(fullBox, () => {
+          drawCover(fullBox);
+
+          // Inside a flower bubble the text must stay in the middle, away from the petals
+          const box = FLOWERS[fullBox.clear]
+            ? {
+                ...fullBox,
+                x: fullBox.x + fullBox.w * 0.15,
+                y: fullBox.y + fullBox.h * 0.15,
+                w: fullBox.w * 0.7,
+                h: fullBox.h * 0.7,
+              }
+            : fullBox;
+
+          if (!box.text.trim()) return;
+
+          const layoutResult = layout(box);
+          ctx.font = `${layoutResult.s}px ${layoutResult.f}`;
+          ctx.textBaseline = "middle";
+          ctx.textAlign = box.align;
+
+          if (layoutResult.styled) {
+            ctx.textBaseline = "alphabetic";
+            if (box.curve) {
+              ctx.textAlign = "center";
+              paintText(box, curvedItemsStyled(box, layoutResult));
+              return;
+            }
+            ctx.textAlign = "left";
+            const pad = (box.outline || 0) + 1;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(box.x - pad, box.y - pad, box.w + pad * 2, box.h + pad * 2);
+            ctx.clip();
+            paintText(box, straightItemsStyled(box, layoutResult));
+            ctx.restore();
+            return;
+          }
+
+          // Curved text is meant to leave the straight box, so it is not clipped
+          if (box.curve) {
+            paintText(box, curvedItems(box, layoutResult));
+            return;
+          }
+
+          // Keep straight text inside the box, with room for the outline so it is not cut off
+          const margin = (box.outline || 0) + 1;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(box.x - margin, box.y - margin, box.w + margin * 2, box.h + margin * 2);
+          ctx.clip();
+
+          const originX =
+            box.align === "left"
+              ? box.x
+              : box.align === "right"
+                ? box.x + box.w
+                : box.x + box.w / 2;
+
+          const totalHeight = layoutResult.lines.length * layoutResult.lh;
+          const startTopY = totalHeight > box.h ? box.y : box.y + (box.h - totalHeight) / 2;
+
+          paintText(
+            box,
+            layoutResult.lines.map((lineText, lineIdx) => ({
+              t: lineText,
+              x: originX,
+              y: startTopY + layoutResult.lh * (lineIdx + 0.5),
+              a: 0,
+            }))
+          );
+          ctx.restore();
+        });
+      }
+
+      /* ==========================================================================
+         Main Canvas Render Loop
+         ========================================================================== */
+
+      /** Render canvas image, text boxes, selection handles, and draft boundaries. */
+      function render(showUiOverlays = true) {
+        if (!img) return;
+
+        if (cv.width !== img.naturalWidth || cv.height !== img.naturalHeight) {
+          cv.width = img.naturalWidth;
+          cv.height = img.naturalHeight;
+        }
+
+        cv.style.width = cv.width * zoom + "px";
+        ctx.drawImage(cloneWork || cloneState || img, 0, 0);
+
+        boxes.filter(isImage).forEach(drawImageBox);
+        boxes.filter((b) => !isImage(b)).forEach(drawBox);
+
+        if (!showUiOverlays) return;
+
+        // Show what has been painted for cleaning
+        if (tintCv) {
+          ctx.save();
+          ctx.globalAlpha = 0.5;
+          ctx.drawImage(tintCv, 0, 0);
+          ctx.restore();
+        }
+        if (paintMode) updateBrushCursor();
+        if (paintMode && cloneMode) drawCloneSource();
+
+        const lineWidth = Math.max(1, 2 / zoom);
+
+        // Draw bounding rectangles for boxes
+        boxes.forEach((box) =>
+          withRot(box, () => {
+            ctx.lineWidth = lineWidth;
+            ctx.setLineDash(box === sel ? [] : [6 * lineWidth, 4 * lineWidth]);
+            ctx.strokeStyle = box === sel ? "#2f6fed" : "rgba(47, 111, 237, 0.6)";
+            ctx.strokeRect(box.x, box.y, box.w, box.h);
+          })
+        );
+
+        ctx.setLineDash([]);
+        ctx.lineWidth = lineWidth;
+
+        // Draw draft box being drawn
+        if (draft) {
+          ctx.strokeStyle = "#2f6fed";
+          ctx.strokeRect(draft.x, draft.y, draft.w, draft.h);
+        }
+
+        // Draw transformation handles (rotation knob and 4 resize corners)
+        if (sel) {
+          withRot(sel, () => {
+            const handleSize = 10 / zoom;
+            const rotationKnob = knob(sel);
+
+            ctx.fillStyle = "#fff";
+            ctx.strokeStyle = "#2f6fed";
+
+            // Rotation handle stem and circle
+            ctx.beginPath();
+            ctx.moveTo(sel.x + sel.w / 2, sel.y);
+            ctx.lineTo(rotationKnob.x, rotationKnob.y);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(rotationKnob.x, rotationKnob.y, 7 / zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Corner resize handles
+            corners(sel).forEach(([cx, cy]) => {
+              ctx.fillRect(cx - handleSize / 2, cy - handleSize / 2, handleSize, handleSize);
+              ctx.strokeRect(cx - handleSize / 2, cy - handleSize / 2, handleSize, handleSize);
+            });
+          });
+        }
+      }
+
+      const corners = (box) => [
+        [box.x, box.y],
+        [box.x + box.w, box.y],
+        [box.x, box.y + box.h],
+        [box.x + box.w, box.y + box.h],
+      ];
+
+      const knob = (box) => ({
+        x: box.x + box.w / 2,
+        y: box.y - 28 / zoom,
+      });
+
+      /* ==========================================================================
+         Box Selection & Sidebar Controls
+         ========================================================================== */
+
+      /** Select an active box and sync its properties with the sidebar inspector. */
+      function select(box) {
+        sel = box;
+        const isPicture = Boolean(box) && box.kind === "image";
+        $("noSel").hidden = Boolean(box);
+        $("boxPanel").hidden = !box || isPicture;
+        $("imagePanel").hidden = !isPicture;
+        // Defaults are only for new boxes, so hide them while a box is being edited
+        $("defaultsSection").hidden = Boolean(box);
+        if (!box) partRange = null;
+
+        if (!box) return;
+        if (isPicture) {
+          fillImagePanel(box);
+          return;
+        }
+
+        partRange = null;
+        showPartPanel();
+        $("f_type").value = box.type;
+        $("f_source").value = box.sourceText || "";
+        $("f_text").value = box.text;
+        $("f_font").value = fonts.includes(box.font) || box.font === SYSTEM_FONT ? box.font : "";
+        $("f_size").value = box.size;
+        $("f_lineH").value = box.lineH;
+        $("f_upper").checked = box.upper;
+        $("f_align").value = box.align;
+        $("f_color").value = box.color;
+        $("f_fill").value = box.fill === "gradient" ? "gradient" : "solid";
+        showGradient(box);
+        $("f_outline").value = box.outline;
+        $("f_outlineColor").value = box.outlineColor || "#ffffff";
+        $("f_clear").value = box.clear;
+        $("f_curve").value = box.curve;
+        $("f_curveNum").value = box.curve;
+        $("f_rot").value = box.rot;
+        $("f_cmode").value = box.cmode;
+        $("f_grow").value = box.grow;
+        $("bClean").textContent = box.cleaned ? "Clean this box again" : "Clean this box";
+      }
+
+      /** Read updated properties from the sidebar and apply them to the selected box. */
+      function readPanel() {
+        if (!sel) return;
+
+        const newType = $("f_type").value;
+        if (newType !== sel.type) {
+          // Older boxes stored their use's default font; treat that as "follow the default"
+          const oldDefault = defaultFontFor(sel.type);
+          if (sel.font === oldDefault || (sel.font === SYSTEM_FONT && !defaults[sel.type])) {
+            sel.font = "";
+            $("f_font").value = "";
+          }
+          sel.type = newType;
+        }
+        sel.sourceText = $("f_source").value;
+        const editedText = $("f_text").value;
+        if (editedText !== sel.text) sel.styles = remapStyles(sel.styles, sel.text, editedText);
+        sel.text = editedText;
+        sel.font = $("f_font").value;
+        sel.size = Math.max(0, +$("f_size").value || 0);
+        sel.lineH = Math.min(2, Math.max(0.6, +$("f_lineH").value || 1.1));
+        sel.upper = $("f_upper").checked;
+        sel.align = $("f_align").value;
+        sel.color = $("f_color").value;
+        const wasGradient = sel.fill === "gradient";
+        sel.fill = $("f_fill").value;
+        if (sel.fill === "gradient") {
+          if (!wasGradient) {
+            // Just switched on: start from the current text color (or the last gradient this box had)
+            if (!sel.grad) sel.grad = [sel.color, sel.color, sel.color, sel.color];
+            showGradient(sel);
+          } else {
+            sel.grad = GRAD_INPUTS.map((id) => $(id).value);
+            sel.gradBlend = Math.min(100, Math.max(0, Math.round(+$("f_gBlend").value)));
+            $("f_gBlendVal").textContent = sel.gradBlend + "%";
+          }
+        } else if (wasGradient) {
+          showGradient(sel);
+        }
+        sel.outline = Math.min(30, Math.max(0, +$("f_outline").value || 0));
+        sel.outlineColor = $("f_outlineColor").value;
+        sel.clear = $("f_clear").value;
+        // The slider and the number box edit the same value; whichever one you are using wins
+        const curveFromNumber = document.activeElement === $("f_curveNum");
+        const curveRaw = curveFromNumber ? +$("f_curveNum").value : +$("f_curve").value;
+        sel.curve = Math.max(-100, Math.min(100, Math.round(curveRaw) || 0));
+        $("f_curve").value = sel.curve;
+        if (!curveFromNumber) $("f_curveNum").value = sel.curve;
+        sel.rot = Math.max(-180, Math.min(180, +$("f_rot").value || 0));
+        sel.cmode = $("f_cmode").value;
+        sel.grow = Math.max(0, Math.min(15, +$("f_grow").value || 0));
+
+        scheduleRender();
+      }
+
+      const GRAD_INPUTS = ["f_g0", "f_g1", "f_g2", "f_g3"];
+
+      /** Show the 4 corner pickers only while the box uses a gradient. */
+      function showGradient(box) {
+        const on = box.fill === "gradient";
+        $("gradRow").hidden = !on;
+        $("f_color").disabled = on;
+        $("f_color").title = on ? "This box uses the 4-corner gradient below" : "";
+        if (on && box.grad) GRAD_INPUTS.forEach((id, i) => ($(id).value = box.grad[i]));
+        if (on) {
+          $("f_gBlend").value = gradBlendOf(box);
+          $("f_gBlendVal").textContent = gradBlendOf(box) + "%";
+        }
+      }
+
+      // Redraw at most once per screen frame, however many mouse or input events arrive
+      let renderQueued = false;
+      function scheduleRender() {
+        if (renderQueued) return;
+        renderQueued = true;
+        requestAnimationFrame(() => {
+          renderQueued = false;
+          render();
+        });
+      }
+
+      // Once you pick a color yourself, cleaning no longer changes it for you
+      ["f_color", "f_fill", ...GRAD_INPUTS].forEach((id) =>
+        $(id).addEventListener("input", () => {
+          if (sel) sel.colorTouched = true;
+        })
+      );
+      ["f_outline", "f_outlineColor"].forEach((id) =>
+        $(id).addEventListener("input", () => {
+          if (sel) sel.outlineTouched = true;
+        })
+      );
+
+      /**
+       * After cleaning, style the new text from what was erased:
+       *   dark text erased  -> dark text, 2px white outline
+       *   light text erased -> white text, 2px dark outline
+       */
+      const CLEAN_STYLE = {
+        dark: { color: "#000000", outline: 2, outlineColor: "#ffffff" },
+        light: { color: "#ffffff", outline: 2, outlineColor: "#000000" },
+      };
+      function applyCleanColor(box, erased) {
+        const style = CLEAN_STYLE[erased];
+        if (!style) return;
+        if (!box.colorTouched && box.fill !== "gradient") box.color = style.color;
+        if (!box.outlineTouched) {
+          box.outline = style.outline;
+          box.outlineColor = style.outlineColor;
+        }
+      }
+
+      [
+        "f_type",
+        "f_source",
+        "f_text",
+        "f_font",
+        "f_size",
+        "f_lineH",
+        "f_upper",
+        "f_align",
+        "f_color",
+        "f_fill",
+        "f_g0",
+        "f_g1",
+        "f_g2",
+        "f_g3",
+        "f_gBlend",
+        "f_outline",
+        "f_outlineColor",
+        "f_clear",
+        "f_curve",
+        "f_curveNum",
+        "f_rot",
+        "f_cmode",
+        "f_grow",
+      ].forEach((id) =>
+        $(id).addEventListener("input", () => {
+          snapshot("panel:" + id);
+          readPanel();
+        })
+      );
+
+      // Clipboard helper for Japanese OCR source text
+      $("bCopySource").onclick = () => {
+        const text = $("f_source").value;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+          const prev = $("bCopySource").textContent;
+          $("bCopySource").textContent = "Copied!";
+          setTimeout(() => {
+            $("bCopySource").textContent = prev;
+          }, 1200);
+        });
+      };
+
+      // Transfer Japanese source text directly into the main typeset text field
+      $("bUseSource").onclick = () => {
+        if (!sel) return;
+        snapshot();
+        sel.text = sel.sourceText || "";
+        sel.styles = null;
+        $("f_text").value = sel.text;
+        render();
+      };
+
+      /** Construct a new text box data object with default values. */
+      function newBox(rect) {
+        return {
+          x: rect.x,
+          y: rect.y,
+          w: rect.w,
+          h: rect.h,
+          sourceText: "",
+          text: "",
+          type: $("newType").value,
+          font: "", // "" = follow the default font for this box's use, so changing Use changes the font
+          size: 0,
+          lineH: 1.1,
+          upper: defaults.upper,
+          align: "center",
+          color: "#000000",
+          fill: "solid",
+          grad: null,
+          colorTouched: false,
+          outline: defaults.outline || 0,
+          outlineColor: defaults.outlineColor || "#ffffff",
+          clear: "none",
+          curve: 0,
+          rot: 0,
+          cmode: defaults.cmode || "auto",
+          grow: 2,
+          cleaned: false,
+        };
+      }
+
+      $("bCurve0").onclick = () => {
+        if (sel) {
+          snapshot();
+          sel.curve = 0;
+          $("f_curve").value = 0;
+          $("f_curveNum").value = 0;
+          render();
+        }
+      };
+
+      $("bRot0").onclick = () => {
+        if (sel) {
+          snapshot();
+          sel.rot = 0;
+          $("f_rot").value = 0;
+          render();
+        }
+      };
+
+      $("bDel").onclick = () => {
+        if (sel) {
+          snapshot();
+          boxes = boxes.filter((b) => b !== sel);
+          select(null);
+          render();
+        }
+      };
+
+      $("bDup").onclick = () => {
+        if (sel) {
+          snapshot();
+          // cloneBox copies the inner lists too, so editing the copy never changes the original
+          const duplicate = { ...cloneBox(sel), x: sel.x + 20, y: sel.y + 20, storeId: undefined };
+          boxes.push(duplicate);
+          select(duplicate);
+          render();
+        }
+      };
+
+      /* ==========================================================================
+         Mouse & Gesture Interactions
+         ========================================================================== */
+
+      /** Map screen mouse event to canvas coordinate space. */
+      function pt(event) {
+        const bounds = cv.getBoundingClientRect();
+        return {
+          x: ((event.clientX - bounds.left) * cv.width) / bounds.width,
+          y: ((event.clientY - bounds.top) * cv.height) / bounds.height,
+        };
+      }
+
+      /** Transform canvas point into the local rotated space of a box. */
+      function toLocal(box, point) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const angle = -rad(box.rot);
+        const dx = point.x - cx;
+        const dy = point.y - cy;
+        return {
+          x: cx + dx * Math.cos(angle) - dy * Math.sin(angle),
+          y: cy + dx * Math.sin(angle) + dy * Math.cos(angle),
+        };
+      }
+
+      /** Determine if a mouse click hit a handle of the selected box. */
+      function handleAt(point) {
+        if (!sel) return -1;
+        const localPoint = toLocal(sel, point);
+        const hitThreshold = 12 / zoom;
+        const rotationKnob = knob(sel);
+
+        if (Math.hypot(localPoint.x - rotationKnob.x, localPoint.y - rotationKnob.y) < hitThreshold) {
+          return "rot";
+        }
+
+        return corners(sel).findIndex(
+          ([cx, cy]) =>
+            Math.abs(localPoint.x - cx) < hitThreshold && Math.abs(localPoint.y - cy) < hitThreshold
+        );
+      }
+
+      cv.addEventListener("mousedown", (e) => {
+        if (!img) return;
+        // Clicking the page leaves any text field, so the letter shortcuts work again
+        if (isTyping()) document.activeElement.blur();
+        if (spaceDown) {
+          drag = { mode: "pan", sx: e.clientX, sy: e.clientY, sl: stage.scrollLeft, st: stage.scrollTop };
+          cv.style.cursor = "grabbing";
+          e.preventDefault();
+          return;
+        }
+        const point = pt(e);
+        if (paintMode) {
+          if (cloneMode) startClone(point, e.altKey);
+          else startPaint(point);
+          render();
+          e.preventDefault();
+          return;
+        }
+        const handle = handleAt(point);
+
+        if (handle === "rot") {
+          drag = { mode: "rotate" };
+        } else if (handle >= 0) {
+          drag = { mode: "resize", c: handle, o: { ...sel } };
+        } else {
+          // Check for box selection hit in reverse order (topmost first)
+          const hit = [...boxes].reverse().find((box) => {
+            const localPoint = toLocal(box, point);
+            return (
+              localPoint.x >= box.x &&
+              localPoint.x <= box.x + box.w &&
+              localPoint.y >= box.y &&
+              localPoint.y <= box.y + box.h
+            );
+          });
+
+          if (hit) {
+            showTab("detail");
+            select(hit);
+            drag = { mode: "move", dx: point.x - hit.x, dy: point.y - hit.y };
+          } else {
+            select(null);
+            drag = { mode: "draw", p0: point };
+            draft = { x: point.x, y: point.y, w: 0, h: 0 };
+          }
+        }
+
+        render();
+        e.preventDefault();
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!drag) return;
+        if (drag.mode === "pan") {
+          stage.scrollLeft = drag.sl - (e.clientX - drag.sx);
+          stage.scrollTop = drag.st - (e.clientY - drag.sy);
+          return;
+        }
+        if ((drag.mode === "move" || drag.mode === "rotate" || drag.mode === "resize") && !drag.snapped) {
+          drag.snapped = true;
+          snapshot();
+        }
+        const point = pt(e);
+
+        if (drag.mode === "clone") {
+          cloneTo(point);
+          scheduleRender();
+          return;
+        }
+        if (drag.mode === "paint") {
+          paintTo(point);
+          scheduleRender();
+          return;
+        }
+
+        if (drag.mode === "move") {
+          sel.x = point.x - drag.dx;
+          sel.y = point.y - drag.dy;
+        } else if (drag.mode === "rotate") {
+          let angle =
+            (Math.atan2(point.y - (sel.y + sel.h / 2), point.x - (sel.x + sel.w / 2)) * 180) /
+              Math.PI +
+            90;
+          angle = ((angle + 540) % 360) - 180;
+          if (e.shiftKey) {
+            angle = Math.round(angle / 15) * 15;
+          }
+          sel.rot = Math.round(angle);
+          $("f_rot").value = sel.rot;
+        } else if (drag.mode === "resize") {
+          const originBox = drag.o;
+          const rotationAngle = rad(originBox.rot);
+          const u = { x: Math.cos(rotationAngle), y: Math.sin(rotationAngle) };
+          const v = { x: -Math.sin(rotationAngle), y: Math.cos(rotationAngle) };
+
+          const signX = drag.c & 1 ? 1 : -1;
+          const signY = drag.c & 2 ? 1 : -1;
+          const origCenterX = originBox.x + originBox.w / 2;
+          const origCenterY = originBox.y + originBox.h / 2;
+
+          const fixedCornerOffsetX = -signX * (originBox.w / 2);
+          const fixedCornerOffsetY = -signY * (originBox.h / 2);
+          const fixedCorner = {
+            x: origCenterX + u.x * fixedCornerOffsetX + v.x * fixedCornerOffsetY,
+            y: origCenterY + u.y * fixedCornerOffsetX + v.y * fixedCornerOffsetY,
+          };
+
+          const delta = { x: point.x - fixedCorner.x, y: point.y - fixedCorner.y };
+          const newWidth = Math.max(10, signX * (delta.x * u.x + delta.y * u.y));
+          const keepRatio = originBox.kind === "image" && originBox.lock;
+          const newHeight = keepRatio
+            ? Math.max(10, newWidth * (originBox.h / originBox.w))
+            : Math.max(10, signY * (delta.x * v.x + delta.y * v.y));
+
+          const newCenterX =
+            fixedCorner.x + (u.x * signX * newWidth) / 2 + (v.x * signY * newHeight) / 2;
+          const newCenterY =
+            fixedCorner.y + (u.y * signX * newWidth) / 2 + (v.y * signY * newHeight) / 2;
+
+          sel.w = newWidth;
+          sel.h = newHeight;
+          sel.x = newCenterX - newWidth / 2;
+          sel.y = newCenterY - newHeight / 2;
+        } else if (drag.mode === "draw") {
+          draft = {
+            x: Math.min(drag.p0.x, point.x),
+            y: Math.min(drag.p0.y, point.y),
+            w: Math.abs(point.x - drag.p0.x),
+            h: Math.abs(point.y - drag.p0.y),
+          };
+        }
+
+        scheduleRender();
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!drag) return;
+        if (drag.mode === "pan") {
+          drag = null;
+          setPanCursor();
+          return;
+        }
+        if (drag.mode === "clone") {
+          drag = null;
+          finishClone();
+          return;
+        }
+        if (drag.mode === "draw" && draft && draft.w > 12 && draft.h > 12) {
+          const createdBox = newBox(draft);
+          snapshot();
+          boxes.push(createdBox);
+          showTab("detail");
+          select(createdBox);
+          $("f_text").focus();
+          if (defaults.auto && createdBox.type !== "sfx") ocrAndCleanBoxes([createdBox]);
+        }
+        drag = null;
+        draft = null;
+        render();
+      });
+
+      /* ==========================================================================
+         Undo / redo for box edits (per page; cleaning keeps its own "Undo clean")
+         ========================================================================== */
+
+      /** Copy a box deeply enough that editing the copy never changes the original. */
+      function cloneBox(b) {
+        const c = { ...b };
+        if (b.grad) c.grad = [...b.grad];
+        if (b.crop) c.crop = { ...b.crop };
+        if (b.styles) c.styles = b.styles.slice();
+        return c;
+      }
+
+      // Call BEFORE a change. Repeats of the same kind of change on the same box within a second
+      // (typing, dragging a slider, holding an arrow key) become one undo step.
+      let snapKey = null;
+      let snapBox = null;
+      let snapTime = 0;
+      function snapshot(key) {
+        const now = Date.now();
+        if (key && key === snapKey && sel === snapBox && now - snapTime < 1000) {
+          snapTime = now;
+          return;
+        }
+        snapKey = key || null;
+        snapBox = sel;
+        snapTime = now;
+        hist.past.push(boxes.map(cloneBox));
+        if (hist.past.length > 200) hist.past.shift();
+        hist.future.length = 0;
+      }
+
+      function stepHistory(back) {
+        const from = back ? hist.past : hist.future;
+        const to = back ? hist.future : hist.past;
+        if (!from.length) {
+          setStatus(back ? "Nothing to undo." : "Nothing to redo.");
+          return;
+        }
+        const selIndex = boxes.indexOf(sel);
+        to.push(boxes.map(cloneBox));
+        boxes = from.pop();
+        snapKey = null;
+        select(selIndex >= 0 ? boxes[selIndex] || null : null);
+        render();
+        setStatus(back ? "Undone." : "Redone.");
+      }
+
+      /* ==========================================================================
+         Selected part of the text: its own font, size and color
+         ========================================================================== */
+
+      function updatePartRange() {
+        const ta = $("f_text");
+        partRange =
+          sel && !isImage(sel) && ta.selectionEnd > ta.selectionStart
+            ? { start: ta.selectionStart, end: ta.selectionEnd }
+            : null;
+        showPartPanel();
+      }
+
+      function showPartPanel() {
+        if (partRange && !(sel && !isImage(sel) && partRange.end <= sel.text.length)) partRange = null;
+        $("partPanel").hidden = !partRange;
+        $("partTip").hidden = Boolean(partRange);
+        if (!partRange) return;
+        const t = sel.text.slice(partRange.start, partRange.end).replace(/\s+/g, " ");
+        $("partInfo").textContent = `Only for “${t.length > 40 ? t.slice(0, 40) + "…" : t}”`;
+        const st = (hasStyles(sel) && sel.styles[partRange.start]) || null;
+        const font = st && st.font;
+        $("p_font").value = font && (fonts.includes(font) || font === SYSTEM_FONT) ? font : "";
+        // Don't overwrite the size while it is being typed
+        if (document.activeElement !== $("p_size")) $("p_size").value = st && (st.px || st.scale) ? partPx() : "";
+        $("p_size").placeholder = `${partPx()} (same as box)`;
+        $("p_color").value = (st && st.color) || sel.color;
+      }
+
+      ["select", "keyup", "mouseup", "input"].forEach((ev) => $("f_text").addEventListener(ev, updatePartRange));
+
+      /** Change the style of the selected part. A key set to undefined goes back to the box's own. */
+      function applyPart(patch) {
+        if (!sel || isImage(sel) || !partRange) return;
+        snapshot("part");
+        const styles =
+          Array.isArray(sel.styles) && sel.styles.length === sel.text.length
+            ? sel.styles.slice()
+            : new Array(sel.text.length).fill(null);
+        for (let i = partRange.start; i < partRange.end && i < styles.length; i++) {
+          const next = { ...(styles[i] || {}), ...patch };
+          if (!next.font) delete next.font;
+          if (!next.scale || next.scale === 1) delete next.scale;
+          if (!(next.px > 0)) delete next.px;
+          if (next.px) delete next.scale; // a fixed size replaces an old relative one
+          if (!next.color) delete next.color;
+          styles[i] = Object.keys(next).length ? next : null;
+        }
+        sel.styles = styles.some(Boolean) ? styles : null;
+        showPartPanel();
+        scheduleRender();
+      }
+      const PLAIN = { font: undefined, scale: undefined, px: undefined, color: undefined };
+
+      /** The font size (px) the first selected character is drawn at right now. */
+      function partPx() {
+        const st = partRange && hasStyles(sel) ? sel.styles[partRange.start] : null;
+        if (st && st.px) return st.px;
+        const base = sel.size > 0 ? sel.size : layout(sel).s;
+        return Math.round(base * ((st && st.scale) || 1));
+      }
+
+      $("p_font").addEventListener("input", () => applyPart({ font: $("p_font").value || undefined }));
+      // Applied as you type, but only once it is a usable size; the field is never rewritten mid-typing
+      $("p_size").addEventListener("input", () => {
+        const raw = $("p_size").value.trim();
+        if (raw === "") return applyPart({ px: undefined, scale: undefined });
+        const v = Math.round(+raw);
+        if (v >= 4 && v <= 400) applyPart({ px: v });
+      });
+      // When you leave the field (or press Enter), tidy it up to what is actually used
+      $("p_size").addEventListener("change", () => {
+        const raw = $("p_size").value.trim();
+        if (raw !== "") {
+          const v = Math.min(400, Math.max(4, Math.round(+raw) || 4));
+          applyPart({ px: v });
+        }
+        if (partRange) $("p_size").value = raw === "" ? "" : partPx();
+      });
+      $("p_color").addEventListener("input", () => applyPart({ color: $("p_color").value }));
+      $("p_reset").onclick = () => applyPart(PLAIN);
+
+      /* ==========================================================================
+         Keyboard shortcuts (press ? in the app for the list)
+         ========================================================================== */
+
+      function isTyping() {
+        const el = document.activeElement;
+        return Boolean(el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable));
+      }
+
+      const fontCycle = () => ["", SYSTEM_FONT, ...fonts];
+      const fontName = (f) => (!f ? "default for this use" : f === SYSTEM_FONT ? "System sans-serif" : fontLabel(f));
+
+      /** Refresh the sidebar from the selected box and redraw. */
+      function refreshSel() {
+        if (sel) select(sel);
+        render();
+      }
+
+      /** Change something on the selected text box from the keyboard (one undo step per kind). */
+      function editSel(key, fn) {
+        if (!sel || isImage(sel)) return;
+        snapshot("key:" + key);
+        fn(sel);
+        refreshSel();
+      }
+
+      function stepBoxSize(dir, step) {
+        editSel("size", (b) => {
+          const current = b.size > 0 ? b.size : layout(b).s;
+          b.size = Math.max(1, Math.min(400, Math.round(current + dir * step)));
+          setStatus(`Text size ${b.size}px (0 = auto fit)`);
+        });
+      }
+
+      function cycleBoxFont(dir) {
+        editSel("font", (b) => {
+          const list = fontCycle();
+          const i = Math.max(0, list.indexOf(b.font || ""));
+          b.font = list[(i + dir + list.length) % list.length];
+          setStatus("Font: " + fontName(b.font));
+        });
+      }
+
+      function cyclePartFont(dir) {
+        if (!partRange) return cycleBoxFont(dir);
+        const list = fontCycle();
+        const st = hasStyles(sel) ? sel.styles[partRange.start] : null;
+        const i = Math.max(0, list.indexOf((st && st.font) || ""));
+        const next = list[(i + dir + list.length) % list.length];
+        applyPart({ font: next || undefined });
+        setStatus("Selected text font: " + (next ? fontName(next) : "same as the box"));
+      }
+
+      function bumpPart(dir) {
+        if (!partRange) return stepBoxSize(dir, 1);
+        const px = Math.min(400, Math.max(4, partPx() + dir * 2));
+        applyPart({ px });
+        $("p_size").value = px;
+        setStatus(`Selected text: ${px}px`);
+      }
+
+      function rotateSel(delta) {
+        if (!sel) return;
+        snapshot("key:rot");
+        sel.rot = delta === null ? 0 : ((((sel.rot || 0) + delta + 540) % 360) - 180);
+        refreshSel();
+      }
+
+      function setZoom(z) {
+        if (!img) return;
+        zoom = Math.round(Math.min(4, Math.max(0.1, z)) * 100) / 100;
+        $("zoom").value = Math.round(zoom * 100);
+        render();
+      }
+      const fitZoom = () => img && setZoom(Math.min(1, (stage.clientWidth - 32) / img.naturalWidth));
+
+      function scrollToBox(b) {
+        const x = cv.offsetLeft + (b.x + b.w / 2) * zoom;
+        const y = cv.offsetTop + (b.y + b.h / 2) * zoom;
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
+        const visible = x > stage.scrollLeft && x < stage.scrollLeft + w && y > stage.scrollTop && y < stage.scrollTop + h;
+        if (!visible) {
+          stage.scrollLeft = x - w / 2;
+          stage.scrollTop = y - h / 2;
+        }
+      }
+
+      function cycleBox(dir) {
+        if (!boxes.length) return;
+        const i = boxes.indexOf(sel);
+        const next = i < 0 ? (dir > 0 ? 0 : boxes.length - 1) : (i + dir + boxes.length) % boxes.length;
+        showTab("detail");
+        select(boxes[next]);
+        scrollToBox(boxes[next]);
+        render();
+      }
+
+      let clipboardBox = null;
+      function copyBox() {
+        clipboardBox = { ...cloneBox(sel), storeId: undefined };
+        setStatus("Box copied. Ctrl+V pastes it on any page.");
+      }
+      function pasteBox() {
+        if (!img || !clipboardBox) return;
+        snapshot();
+        const b = cloneBox(clipboardBox);
+        if (!isImage(b)) b.cleaned = false;
+        // Pasting onto the spot of an existing box shifts it so you can see both
+        while (boxes.some((o) => Math.abs(o.x - b.x) < 1 && Math.abs(o.y - b.y) < 1)) {
+          b.x += 20;
+          b.y += 20;
+        }
+        b.x = Math.min(Math.max(0, b.x), Math.max(0, img.naturalWidth - b.w));
+        b.y = Math.min(Math.max(0, b.y), Math.max(0, img.naturalHeight - b.h));
+        boxes.push(b);
+        showTab("detail");
+        select(b);
+        render();
+      }
+
+      function setPanCursor() {
+        if (paintMode) updateBrushCursor();
+        else cv.style.cursor = spaceDown ? "grab" : "";
+      }
+      window.addEventListener("keyup", (e) => {
+        if (e.key === " " && spaceDown) {
+          spaceDown = false;
+          if (!drag || drag.mode !== "pan") setPanCursor();
+        }
+      });
+      window.addEventListener("blur", () => {
+        spaceDown = false;
+        setPanCursor();
+      });
+
+      // A button clicked with the mouse lets go of focus, so Space and Enter don't press it again
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest && e.target.closest("button");
+        if (b && e.detail > 0) b.blur();
+      });
+
+      // W A S D scroll the page while held (Shift = faster), smoothly, one step per screen frame
+      const SCROLL_KEYS = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] };
+      const scrollHeld = new Set();
+      let scrollFast = false;
+      let scrollLast = 0;
+      function startScrollKey(key) {
+        const wasIdle = scrollHeld.size === 0;
+        scrollHeld.add(key);
+        if (wasIdle) {
+          scrollLast = performance.now();
+          requestAnimationFrame(scrollStep);
+        }
+      }
+      function scrollStep(now) {
+        if (!scrollHeld.size) return;
+        const dt = Math.min(50, now - scrollLast);
+        scrollLast = now;
+        const speed = (scrollFast ? 2600 : 1000) * (dt / 1000); // px per second
+        let dx = 0;
+        let dy = 0;
+        scrollHeld.forEach((k) => {
+          dx += SCROLL_KEYS[k][0];
+          dy += SCROLL_KEYS[k][1];
+        });
+        stage.scrollLeft += dx * speed;
+        stage.scrollTop += dy * speed;
+        requestAnimationFrame(scrollStep);
+      }
+      window.addEventListener("keydown", (e) => {
+        scrollFast = e.shiftKey;
+      });
+      window.addEventListener("keyup", (e) => {
+        scrollFast = e.shiftKey;
+        scrollHeld.delete(e.key.toLowerCase());
+      });
+      window.addEventListener("blur", () => scrollHeld.clear());
+
+      window.addEventListener("keydown", (e) => {
+        if (isTyping() || $("keysDlg").open) return;
+        const k = e.key;
+        const lower = k.length === 1 ? k.toLowerCase() : k;
+        const ctrl = e.ctrlKey || e.metaKey;
+        const run = (fn) => {
+          e.preventDefault();
+          fn();
+        };
+
+        if (ctrl && !e.altKey) {
+          if (lower === "z" && !e.shiftKey) return run(() => (paintMode ? $("bUndoClean").click() : stepHistory(true)));
+          if ((lower === "z" && e.shiftKey) || lower === "y") return run(() => stepHistory(false));
+          if (lower === "s") return run(() => (e.shiftKey ? $("bZip") : $("bExport")).click());
+          if (e.code === "Equal" || e.code === "NumpadAdd") return run(() => setZoom(zoom * 1.25));
+          if (e.code === "Minus" || e.code === "NumpadSubtract") return run(() => setZoom(zoom / 1.25));
+          if (e.code === "Digit0" || e.code === "Numpad0") return run(fitZoom);
+          if (lower === "c" && sel) return run(copyBox);
+          if (lower === "v" && clipboardBox) return run(pasteBox);
+          if (lower === "d" && sel) return run(() => (isImage(sel) ? $("iDup") : $("bDup")).click());
+          return;
+        }
+        if (e.altKey) return;
+
+        if (k === "?" || k === "F1") return run(() => $("keysDlg").showModal());
+        if (k === " ") {
+          e.preventDefault();
+          if (!spaceDown) {
+            spaceDown = true;
+            setPanCursor();
+          }
+          return;
+        }
+        if (lower === "b") return run(() => $("bBrush").click());
+        if (paintMode) return;
+
+        // Only while no box is selected (with a box selected these keys edit the box)
+        if (!sel) {
+          if (lower === "q" && !e.shiftKey) return run(() => showPage(wantPage - 1));
+          if (lower === "e" && !e.shiftKey) return run(() => showPage(wantPage + 1));
+          if (SCROLL_KEYS[lower]) {
+            e.preventDefault();
+            startScrollKey(lower);
+            return;
+          }
+        }
+
+        if (k === "Tab") return run(() => cycleBox(e.shiftKey ? -1 : 1));
+        if (["1", "2", "3"].includes(k)) {
+          const type = Object.keys(TYPES)[+k - 1];
+          if (sel && !isImage(sel)) {
+            return run(() => {
+              $("f_type").value = type;
+              snapshot();
+              readPanel();
+              select(sel);
+              setStatus("This box is now " + TYPES[type]);
+            });
+          }
+          return run(() => {
+            $("newType").value = type;
+            setStatus("New boxes: " + TYPES[type]);
+          });
+        }
+        if (lower === "c" && e.shiftKey) return run(() => $("bCleanAll").click());
+        if (lower === "t" && e.shiftKey) return run(() => $("bOcrAll").click());
+        if (lower === "y" && e.shiftKey) return run(() => $("bOcrCleanAll").click());
+
+        if (!sel) return;
+
+        // Any selected box (text or picture)
+        const step = e.shiftKey ? 10 : 1;
+        const nudges = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        if (nudges[k]) {
+          return run(() => {
+            snapshot("nudge");
+            sel.x += nudges[k][0];
+            sel.y += nudges[k][1];
+            render();
+          });
+        }
+        if (k === "Delete" || k === "Backspace") return run(() => (isImage(sel) ? $("iDel") : $("bDel")).click());
+        if (lower === "q") return run(() => rotateSel(e.shiftKey ? -15 : -1));
+        if (lower === "e") return run(() => rotateSel(e.shiftKey ? 15 : 1));
+        if (lower === "r") return run(() => rotateSel(null));
+
+        if (isImage(sel)) return;
+
+        // Text boxes only
+        if (k === "Enter" || k === "F2") {
+          return run(() => {
+            const ta = $("f_text");
+            ta.focus();
+            ta.setSelectionRange(ta.value.length, ta.value.length);
+          });
+        }
+        if (k === "=" || k === "+") return run(() => stepBoxSize(1, k === "+" ? 5 : 1));
+        if (k === "-" || k === "_") return run(() => stepBoxSize(-1, k === "_" ? 5 : 1));
+        if (k === "0") {
+          return run(() =>
+            editSel("size", (b) => {
+              b.size = 0;
+              setStatus("Text size: auto fit");
+            })
+          );
+        }
+        if (lower === "f") return run(() => cycleBoxFont(e.shiftKey ? -1 : 1));
+        if (lower === "u") return run(() => editSel("upper", (b) => (b.upper = !b.upper)));
+        if (lower === "a") {
+          return run(() =>
+            editSel("align", (b) => {
+              const order = ["left", "center", "right"];
+              b.align = order[(order.indexOf(b.align) + 1) % 3];
+              setStatus("Align " + b.align);
+            })
+          );
+        }
+        if (lower === "o") {
+          return run(() =>
+            editSel("outline", (b) => {
+              b.outline = Math.max(0, Math.min(30, (b.outline || 0) + (e.shiftKey ? -0.5 : 0.5)));
+              b.outlineTouched = true;
+              setStatus(`Outline ${b.outline}px`);
+            })
+          );
+        }
+        if (lower === "x") {
+          return run(() =>
+            editSel("swap", (b) => {
+              [b.color, b.outlineColor] = [b.outlineColor || "#ffffff", b.color];
+              if (!(b.outline > 0)) b.outline = 2;
+              b.colorTouched = b.outlineTouched = true;
+            })
+          );
+        }
+        if (e.code === "Comma" || e.code === "Period") {
+          const d = (e.code === "Period" ? 1 : -1) * (e.shiftKey ? 20 : 5);
+          return run(() =>
+            editSel("curve", (b) => {
+              b.curve = Math.max(-100, Math.min(100, (b.curve || 0) + d));
+              setStatus("Curve " + b.curve);
+            })
+          );
+        }
+        if (k === "/") return run(() => editSel("curve0", (b) => (b.curve = 0)));
+        if (lower === "c") return run(() => $("bClean").click());
+        if (lower === "t") return run(() => $("bOcr").click());
+        if (lower === "y") return run(() => $("bOcrClean").click());
+      });
+
+      // Shortcuts while typing in the Text field
+      $("f_text").addEventListener("keydown", (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (!ctrl || e.altKey) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          $("f_text").blur();
+          return;
+        }
+        updatePartRange();
+        if (e.code === "BracketRight" || (e.shiftKey && e.code === "Period")) {
+          e.preventDefault();
+          bumpPart(1);
+        } else if (e.code === "BracketLeft" || (e.shiftKey && e.code === "Comma")) {
+          e.preventDefault();
+          bumpPart(-1);
+        } else if (e.shiftKey && e.code === "KeyF") {
+          e.preventDefault();
+          cyclePartFont(1);
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          if (partRange) applyPart(PLAIN);
+        }
+      });
+
+      $("bKeys").onclick = () => $("keysDlg").showModal();
+
+      // Show the shortcut in each button's hover text too
+      [
+        ["bDup", "Ctrl+D"],
+        ["bDel", "Delete"],
+        ["iDup", "Ctrl+D"],
+        ["iDel", "Delete"],
+        ["bClean", "C"],
+        ["bCleanAll", "Shift+C"],
+        ["bOcr", "T"],
+        ["bOcrAll", "Shift+T"],
+        ["bOcrClean", "Y"],
+        ["bOcrCleanAll", "Shift+Y"],
+        ["bBrush", "B"],
+        ["bExport", "Ctrl+S"],
+        ["bZip", "Ctrl+Shift+S"],
+        ["bCurve0", "/"],
+        ["bRot0", "R"],
+        ["bPrev", "PageUp, or Q with no box selected"],
+        ["bNext", "PageDown, or E with no box selected"],
+      ].forEach(([id, key]) => {
+        const el = $(id);
+        if (el) el.title = (el.title ? el.title + " " : "") + `(${key})`;
+      });
+
+      /* ==========================================================================
+         Page & File Management
+         ========================================================================== */
+
+      function setBase(url, callback) {
+        if (url !== cloneLatestUrl) {
+          cloneState = null;
+          cloneWork = null;
+        }
+        const imageObj = new Image();
+        imageObj.onload = () => {
+          img = imageObj;
+          baseURL = url;
+          if (callback) callback();
+          render();
+        };
+        imageObj.src = url;
+      }
+
+      const readURL = (file) =>
+        new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(file);
+        });
+
+      const loadEl = (url) =>
+        new Promise((resolve, reject) => {
+          const imageObj = new Image();
+          imageObj.onload = () => resolve(imageObj);
+          imageObj.onerror = reject;
+          imageObj.src = url;
+        });
+
+      /** Persist current page edits before switching. */
+      function syncCur() {
+        if (cur < 0) return;
+        const page = pages[cur];
+        page.boxes = boxes;
+        page.undo = undoStack;
+        page.hist = hist;
+        page.cleanedURL = undoStack.length ? baseURL : null;
+      }
+
+      /** Show the page number you are on (or heading to) in the box next to the arrows. */
+      function updatePageInfo() {
+        const input = $("pageNum");
+        if (!pages.length) {
+          input.value = "";
+          input.disabled = true;
+          $("pageTotal").textContent = "No pages";
+          return;
+        }
+        input.disabled = false;
+        input.value = String((wantPage >= 0 ? wantPage : Math.max(cur, 0)) + 1);
+        $("pageTotal").textContent = `/ ${pages.length}`;
+      }
+
+      /** Jump to the page typed in the box. */
+      function jumpToTyped() {
+        const typed = parseInt($("pageNum").value.replace(/\D/g, ""), 10);
+        if (!Number.isFinite(typed)) {
+          updatePageInfo();
+          return;
+        }
+        showPage(Math.min(pages.length, Math.max(1, typed)) - 1);
+      }
+      $("pageNum").addEventListener("focus", () => $("pageNum").select());
+      $("pageNum").addEventListener("click", () => $("pageNum").select());
+      $("pageNum").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          jumpToTyped();
+          $("pageNum").blur();
+        } else if (e.key === "Escape") {
+          updatePageInfo();
+          $("pageNum").blur();
+        }
+      });
+      $("pageNum").addEventListener("blur", updatePageInfo);
+
+      // The page the user is heading to; clicking Next several times quickly keeps moving forward
+      let wantPage = -1;
+      let navToken = 0;
+
+      /** Switch view to page at index. */
+      async function showPage(index) {
+        if (index < 0 || index >= pages.length) return;
+        wantPage = index;
+        updatePageInfo();
+        const token = ++navToken;
+        const page = pages[index];
+
+        // Load the new page BEFORE touching any state. Until it is ready, the editor still holds
+        // the old page's image and data together, so fast clicking can never mix pages up.
+        let url, imageElement;
+        try {
+          if (!page.origURL) page.origURL = await readURL(page.file);
+          url = page.cleanedURL || page.origURL;
+          imageElement = await loadEl(url);
+        } catch (err) {
+          setStatus("Could not load that page.");
+          return;
+        }
+        if (token !== navToken) return; // a newer click took over
+
+        syncCur(); // saves the old page while its image and data still match
+        cur = index;
+        name = page.name;
+        boxes = page.boxes;
+        undoStack = page.undo;
+        hist = page.hist || { past: [], future: [] };
+        baseURL = url;
+        img = imageElement;
+        resetPaint();
+        select(null);
+
+        updatePageInfo();
+        $("pageNum").title = page.file.name;
+        cv.hidden = false;
+        $("empty").hidden = true;
+
+        zoom = Math.min(1, (stage.clientWidth - 32) / img.naturalWidth);
+        $("zoom").value = Math.round(zoom * 100);
+
+        render();
+        stage.scrollTop = 0;
+      }
+
+      $("fDir").onchange = (e) => {
+        const files = [...e.target.files].filter((f) =>
+          /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name)
+        );
+        e.target.value = "";
+
+        if (!files.length) {
+          setStatus("No images found in that folder.");
+          return;
+        }
+
+        syncCur();
+        if (
+          pages.some((p) => p.boxes.length) &&
+          !confirm("Open another folder? Boxes on the current pages will be lost.")
+        ) {
+          return;
+        }
+
+        const relativePath = (f) => f.webkitRelativePath || f.name;
+        const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+        files.sort((a, b) => collator.compare(relativePath(a), relativePath(b)));
+
+        folderName = relativePath(files[0]).split("/")[0] || "typeset";
+        pages = files.map((f) => ({
+          file: f,
+          name: f.name.replace(/\.[^.]+$/, ""),
+          boxes: [],
+          undo: [],
+          hist: { past: [], future: [] },
+          origURL: null,
+          cleanedURL: null,
+        }));
+
+        cur = -1;
+        boxes = [];
+        undoStack = [];
+
+        setStatus(`${pages.length} ${pages.length === 1 ? "page" : "pages"} loaded.`);
+        showPage(0);
+      };
+
+      $("bPrev").onclick = () => showPage(wantPage - 1);
+      $("bNext").onclick = () => showPage(wantPage + 1);
+
+      window.addEventListener("keydown", (e) => {
+        if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+        if (e.key === "PageDown" || (e.altKey && e.key === "ArrowRight")) {
+          e.preventDefault();
+          showPage(wantPage + 1);
+        } else if (e.key === "PageUp" || (e.altKey && e.key === "ArrowLeft")) {
+          e.preventDefault();
+          showPage(wantPage - 1);
+        }
+      });
+
+      window.addEventListener("beforeunload", (e) => {
+        syncCur();
+        if (pages.some((p) => p.boxes.length)) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      /* ==========================================================================
+         Client-Side ZIP Generator
+         ========================================================================== */
+
+      const crcTable = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) {
+            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          }
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(uint8Array) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < uint8Array.length; i++) {
+          crc = crcTable[(crc ^ uint8Array[i]) & 255] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      /** Package an array of {name, data} items into a standard zip Blob. */
+      function makeZip(fileEntries) {
+        const textEncoder = new TextEncoder();
+        const parts = [];
+        const centralEntries = [];
+        let byteOffset = 0;
+
+        for (const entry of fileEntries) {
+          if (byteOffset + entry.size > 4294967295) {
+            throw new Error("The zip would be larger than 4 GB. Save it in two parts.");
+          }
+          const encodedName = textEncoder.encode(entry.name);
+          const fileCrc = entry.crc;
+          const dataSize = entry.size;
+
+          // Local file header (30 bytes)
+          const localHeader = new DataView(new ArrayBuffer(30));
+          localHeader.setUint32(0, 0x04034b50, true);
+          localHeader.setUint16(4, 20, true);
+          localHeader.setUint16(6, 0x0800, true);
+          localHeader.setUint16(12, 0x21, true);
+          localHeader.setUint32(14, fileCrc, true);
+          localHeader.setUint32(18, dataSize, true);
+          localHeader.setUint32(22, dataSize, true);
+          localHeader.setUint16(26, encodedName.length, true);
+
+          parts.push(localHeader.buffer, encodedName, entry.blob);
+
+          // Central directory file header (46 bytes)
+          const centralHeader = new DataView(new ArrayBuffer(46));
+          centralHeader.setUint32(0, 0x02014b50, true);
+          centralHeader.setUint16(4, 20, true);
+          centralHeader.setUint16(6, 20, true);
+          centralHeader.setUint16(8, 0x0800, true);
+          centralHeader.setUint16(14, 0x21, true);
+          centralHeader.setUint32(16, fileCrc, true);
+          centralHeader.setUint32(20, dataSize, true);
+          centralHeader.setUint32(24, dataSize, true);
+          centralHeader.setUint16(28, encodedName.length, true);
+          centralHeader.setUint32(42, byteOffset, true);
+
+          centralEntries.push(centralHeader.buffer, encodedName);
+          byteOffset += 30 + encodedName.length + dataSize;
+        }
+
+        const centralDirectorySize = centralEntries.reduce((sum, item) => sum + item.byteLength, 0);
+
+        // End of central directory record (22 bytes)
+        const endOfCentral = new DataView(new ArrayBuffer(22));
+        endOfCentral.setUint32(0, 0x06054b50, true);
+        endOfCentral.setUint16(8, fileEntries.length, true);
+        endOfCentral.setUint16(10, fileEntries.length, true);
+        endOfCentral.setUint32(12, centralDirectorySize, true);
+        endOfCentral.setUint32(16, byteOffset, true);
+
+        return new Blob([...parts, ...centralEntries, endOfCentral.buffer], {
+          type: "application/zip",
+        });
+      }
+
+      function download(blob, filename) {
+        const anchor = document.createElement("a");
+        anchor.href = URL.createObjectURL(blob);
+        anchor.download = filename;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+      }
+
+      /* ===== Export: the real files, not a browser copy ===== */
+      const fileParts = (filename) => {
+        const dot = filename.lastIndexOf(".");
+        return dot > 0 ? [filename.slice(0, dot), filename.slice(dot)] : [filename, ""];
+      };
+      const withSuffix = (filename, suffix) => {
+        const [stem, ext] = fileParts(filename);
+        return stem + suffix + ext;
+      };
+      const pageHasText = (page) => page.boxes.some((b) => !isImage(b) && (b.clear !== "none" || (b.text || "").trim()));
+      const pageHasImages = (page) => page.boxes.some(isImage);
+      const pageHasEdits = (page) => Boolean(page.cleanedURL) || pageHasText(page) || pageHasImages(page);
+
+      /** Transparent picture of this page's text and covers, at the page's full size. */
+      async function renderOverlay(page, width, height) {
+        cv.width = width; // resizing clears the canvas to transparent
+        cv.height = height;
+        page.boxes.filter((b) => !isImage(b)).forEach(drawBox);
+        const blob = await new Promise((resolve) => cv.toBlob(resolve, "image/png"));
+        return blobToURL(blob);
+      }
+
+      /** Transparent picture of the pictures placed on this page, at the page's full size. */
+      async function renderImagesLayer(page, width, height) {
+        const pictures = page.boxes.filter(isImage);
+        await Promise.all(pictures.map((b) => loadLibImage(b.src)));
+        cv.width = width;
+        cv.height = height;
+        pictures.forEach(drawImageBox);
+        const blob = await new Promise((resolve) => cv.toBlob(resolve, "image/png"));
+        return blobToURL(blob);
+      }
+
+      /** The old way: draw the page in the browser and save it as PNG. Only used if the server fails. */
+      async function browserExport(page, withText) {
+        const pageImage = await loadEl(page.cleanedURL || page.origURL || (await readURL(page.file)));
+        cv.width = pageImage.naturalWidth;
+        cv.height = pageImage.naturalHeight;
+        ctx.drawImage(pageImage, 0, 0);
+        if (withText) {
+          await Promise.all(page.boxes.filter(isImage).map((b) => loadLibImage(b.src)));
+          page.boxes.filter(isImage).forEach(drawImageBox);
+          page.boxes.filter((b) => !isImage(b)).forEach(drawBox);
+        }
+        const blob = await new Promise((resolve) => cv.toBlob(resolve));
+        return { name: fileParts(page.file.name)[0] + ".png", data: new Uint8Array(await blob.arrayBuffer()), fallback: true };
+      }
+
+      /**
+       * Make the finished file for one page. Pages with no changes are the original file, byte for
+       * byte. Edited pages are built by the server from the original file, so the format, size,
+       * DPI and color profile stay the same.
+       */
+      async function exportPageFile(page, withText = true) {
+        const edited = withText ? pageHasEdits(page) : Boolean(page.cleanedURL);
+        if (!edited) {
+          return { name: page.file.name, data: new Uint8Array(await page.file.arrayBuffer()) };
+        }
+        try {
+          const originalURL = page.origURL || (await readURL(page.file));
+          let overlay = null;
+          let images = null;
+          if (withText && (pageHasText(page) || pageHasImages(page))) {
+            const baseImage = await loadEl(page.cleanedURL || originalURL);
+            if (pageHasText(page)) overlay = await renderOverlay(page, baseImage.naturalWidth, baseImage.naturalHeight);
+            if (pageHasImages(page)) images = await renderImagesLayer(page, baseImage.naturalWidth, baseImage.naturalHeight);
+          }
+          const response = await fetch("/api/export_page", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: page.file.name,
+              original: originalURL,
+              cleaned: page.cleanedURL || null,
+              overlay,
+              images,
+              match: $("libMatch").checked,
+            }),
+          });
+          if (!response.ok) throw new Error(await response.text());
+          const outName = decodeURIComponent(response.headers.get("X-Name") || page.file.name);
+          return { name: outName, data: new Uint8Array(await response.arrayBuffer()) };
+        } catch (err) {
+          const result = await browserExport(page, withText);
+          result.reason = err.message;
+          return result;
+        }
+      }
+
+      $("bZip").onclick = async () => {
+        if (!pages.length) {
+          setStatus("Open a folder first.");
+          return;
+        }
+
+        syncCur();
+        const entries = [];
+        const usedNames = new Set();
+        const fallbackPages = [];
+        let firstReason = "";
+
+        try {
+          for (let i = 0; i < pages.length; i++) {
+            setStatus(`Preparing page ${i + 1} of ${pages.length}...`);
+            const result = await exportPageFile(pages[i]);
+            if (result.fallback) {
+              fallbackPages.push(i + 1);
+              firstReason = firstReason || result.reason || "";
+            }
+
+            const [stem, ext] = fileParts(result.name);
+            let filename = result.name;
+            let counter = 2;
+            while (usedNames.has(filename)) filename = `${stem}_${counter++}${ext}`;
+            usedNames.add(filename);
+
+            // Keep only a Blob per finished page so a long chapter does not fill the memory
+            entries.push({
+              name: filename,
+              crc: crc32(result.data),
+              size: result.data.length,
+              blob: new Blob([result.data]),
+            });
+          }
+
+          download(makeZip(entries), `${folderName}_typeset.zip`);
+          setStatus(
+            `Saved ${entries.length} ${entries.length === 1 ? "page" : "pages"}.` +
+              (fallbackPages.length
+                ? ` The server could not export page ${fallbackPages.join(", ")}, so those use the browser version (${firstReason}).`
+                : "")
+          );
+        } catch (err) {
+          setStatus("Zip failed: " + err.message);
+        }
+
+        render();
+      };
+
+      $("bExport").onclick = async () => {
+        if (!img || cur < 0) return;
+        syncCur();
+        setStatus("Exporting page...");
+        try {
+          const result = await exportPageFile(pages[cur]);
+          download(new Blob([result.data]), pageHasEdits(pages[cur]) ? withSuffix(result.name, "_typeset") : result.name);
+          setStatus(result.fallback ? `Saved with the browser version (${result.reason}).` : "Saved this page.");
+        } catch (err) {
+          setStatus("Export failed: " + err.message);
+        }
+        render();
+      };
+
+      /** Calculate bounding polygon corners for inpainting & OCR requests. */
+      const polyOf = (box) => {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const angle = rad(box.rot);
+
+        return [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([signX, signY]) => {
+          const dx = (signX * box.w) / 2;
+          const dy = (signY * box.h) / 2;
+          return [
+            Math.round(cx + dx * Math.cos(angle) - dy * Math.sin(angle)),
+            Math.round(cy + dx * Math.sin(angle) + dy * Math.cos(angle)),
+          ];
+        });
+      };
+
+      const ENGINE_NAMES = { opencv: "OpenCV", lama: "LaMa", manga: "manga LaMa" };
+      /** "using X" plus a note when the server had to fall back to a different engine. */
+      function engineNote(used) {
+        const wanted = $("engine").value;
+        const name = ENGINE_NAMES[used] || used || "OpenCV";
+        if (!used || used === wanted) return ` using ${name}.`;
+        return ` using ${name} (${ENGINE_NAMES[wanted]} is not available).`;
+      }
+
+      const blobToURL = (blob) =>
+        new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(blob);
+        });
+
+      /** Run Manga OCR on a list of boxes using the untouched page image. Returns true on success. */
+      async function ocrBoxes(targetBoxes) {
+        if (!img) return false;
+        if (!targetBoxes.length) {
+          setStatus("No boxes to OCR. Draw a box first.");
+          return false;
+        }
+
+        // Always read from the original page so text is still readable after cleaning
+        const pageIndex = cur;
+        const page = pages[pageIndex];
+        const imageToScan = page && page.origURL ? page.origURL : baseURL;
+        const label = `${targetBoxes.length} ${targetBoxes.length === 1 ? "box" : "boxes"}`;
+
+        setStatus(`Reading Japanese text (${label}). The first read downloads the model and can take a few minutes...`);
+
+        try {
+          const response = await fetch("/api/ocr", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image: imageToScan,
+              regions: targetBoxes.map((box, index) => ({ id: index, poly: polyOf(box) })),
+            }),
+          });
+
+          if (!response.ok) throw new Error(await response.text());
+
+          const data = await response.json();
+          let empty = 0;
+          for (const item of data.results) {
+            if (targetBoxes[item.id]) {
+              targetBoxes[item.id].sourceText = item.text || "";
+              addToStorage(targetBoxes[item.id], item.text, pageIndex);
+              if (!item.text) empty++;
+            }
+          }
+          if (sel) select(sel);
+
+          setStatus(
+            `Read ${label}. Japanese text is in the Source text field.` +
+              (empty ? ` No text found in ${empty}.` : "")
+          );
+          return true;
+        } catch (err) {
+          setStatus("OCR failed: " + err.message);
+          return false;
+        }
+      }
+
+      // Cleaning jobs run one at a time, so two quick boxes can't overwrite each other's result.
+      let jobChain = Promise.resolve();
+      function enqueue(task) {
+        const run = jobChain.then(task, task);
+        jobChain = run.catch(() => {});
+        return run;
+      }
+
+      /** Clean (inpaint) old text inside boxes. Returns a promise for true on success. */
+      function cleanBoxes(targetBoxes) {
+        const pageIndex = cur;
+        return enqueue(() => cleanBoxesNow(targetBoxes, pageIndex));
+      }
+
+      async function cleanBoxesNow(targetBoxes, pageIndex) {
+        if (!img) return false;
+        if (cur !== pageIndex) {
+          setStatus("You switched pages, so that clean was skipped.");
+          return false;
+        }
+        if (!targetBoxes.length) {
+          setStatus("Nothing to clean.");
+          return false;
+        }
+
+        setStatus("Cleaning...");
+        try {
+          const response = await fetch("/api/clean", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image: baseURL,
+              engine: $("engine").value,
+              regions: targetBoxes.map((b) => ({ poly: polyOf(b), mode: b.cmode, grow: b.grow })),
+            }),
+          });
+
+          if (!response.ok) throw new Error(await response.text());
+
+          const engineUsed = response.headers.get("X-Engine");
+          const erasedModes = (response.headers.get("X-Modes") || "").split(",");
+          const cleanedUrl = await blobToURL(await response.blob());
+
+          if (cur !== pageIndex) {
+            setStatus("You switched pages while cleaning, so that result was discarded. Clean it again.");
+            return false;
+          }
+
+          undoStack.push({ url: baseURL, boxes: targetBoxes });
+          targetBoxes.forEach((b, i) => {
+            b.cleaned = true;
+            // Auto mode uses what the cleaner actually found; Dark/Light use the choice itself
+            applyCleanColor(b, b.cmode === "dark" || b.cmode === "light" ? b.cmode : erasedModes[i]);
+          });
+
+          // Wait for the new image to finish loading so the next queued job starts from it
+          await new Promise((resolve) =>
+            setBase(cleanedUrl, () => {
+              if (sel) select(sel);
+              resolve();
+            })
+          );
+
+          const boxCountText = `${targetBoxes.length} ${targetBoxes.length === 1 ? "box" : "boxes"}`;
+          const fallbackNote = engineNote(engineUsed);
+          setStatus(`Cleaned ${boxCountText}${fallbackNote}`);
+          return true;
+        } catch (err) {
+          setStatus("Cleaning failed: " + err.message);
+          return false;
+        }
+      }
+
+      /** Read the Japanese first, then clean. If reading fails, nothing is erased. */
+      async function ocrAndCleanBoxes(targetBoxes) {
+        if (!targetBoxes.length) {
+          setStatus("No boxes selected or drawn.");
+          return;
+        }
+        const read = await ocrBoxes(targetBoxes);
+        if (!read) {
+          setStatus($("status").textContent + " Nothing was cleaned, so the Japanese is still on the page.");
+          return;
+        }
+        const note = $("status").textContent;
+        const cleaned = await cleanBoxes(targetBoxes.filter((b) => !b.cleaned));
+        if (cleaned) {
+          setStatus(`Read and cleaned ${targetBoxes.length} ${targetBoxes.length === 1 ? "box" : "boxes"}. ` +
+            note.replace(/^Read [^.]*\.\s*/, ""));
+        }
+      }
+
+      // Box actions
+      $("bOcr").onclick = () => {
+        if (sel) ocrBoxes([sel]);
+      };
+
+      $("bOcrClean").onclick = () => {
+        if (sel) ocrAndCleanBoxes([sel]);
+      };
+
+      $("bClean").onclick = () => {
+        if (sel) cleanBoxes([sel]);
+      };
+
+      // Header actions
+      $("bOcrAll").onclick = () => {
+        if (textBoxes().length) {
+          ocrBoxes(textBoxes());
+        } else {
+          setStatus("Draw boxes over dialogue bubbles first.");
+        }
+      };
+
+      $("bOcrCleanAll").onclick = () => {
+        if (textBoxes().length) {
+          ocrAndCleanBoxes(textBoxes().filter((b) => !b.cleaned));
+        } else {
+          setStatus("Draw boxes over dialogue bubbles first.");
+        }
+      };
+
+      $("bCleanAll").onclick = () => cleanBoxes(textBoxes().filter((b) => !b.cleaned));
+
+      $("bUndoClean").onclick = () => {
+        const historyItem = undoStack.pop();
+        if (!historyItem) {
+          setStatus("Nothing to undo.");
+          return;
+        }
+        historyItem.boxes.forEach((b) => {
+          b.cleaned = false;
+        });
+        cloneState = null;
+        cloneWork = null;
+        cloneLatestUrl = null;
+        setBase(historyItem.url, () => {
+          if (sel) select(sel);
+          setStatus("Undid the last clean.");
+        });
+      };
+
+      $("bExportClean").onclick = async () => {
+        if (!img || cur < 0) return;
+        syncCur();
+        setStatus("Exporting cleaned page...");
+        try {
+          const result = await exportPageFile(pages[cur], false);
+          download(new Blob([result.data]), pages[cur].cleanedURL ? withSuffix(result.name, "_clean") : result.name);
+          setStatus(result.fallback ? `Saved with the browser version (${result.reason}).` : "Saved the cleaned page.");
+        } catch (err) {
+          setStatus("Export failed: " + err.message);
+        }
+        render();
+      };
+
+      /* ==========================================================================
+         Initialization
+         ========================================================================== */
+
+      updatePageInfo();
+      refreshLibrary();
+
+      fetch("/api/engines")
+        .then((res) => res.json())
+        .then((info) => {
+          if (!info.lama) {
+            $("engine").options[1].text = "Better (LaMa, not installed)";
+          }
+          const mangaOpt = $("engine").querySelector('option[value="manga"]');
+          if (!info.manga) mangaOpt.text = "Best for manga (needs PyTorch)";
+          else if (!info.mangaDownloaded) mangaOpt.text = "Best for manga (downloads 200 MB on first use)";
+          if (!info.opencv) {
+            setStatus("Cleaning needs: py -m pip install opencv-python-headless numpy");
+          }
+          if (!info.ocr) {
+            if (info.opencv) setStatus("manga-ocr is not installed yet. Close this and run start.bat again.");
+            $("bOcr").title = "manga-ocr is installing / not detected";
+            $("bOcrClean").title = "manga-ocr is installing / not detected";
+          }
+        })
+        .catch(() => {});
+
+      $("zoom").oninput = (e) => {
+        zoom = e.target.value / 100;
+        render();
+      };
+
+      if (["opencv", "lama", "manga"].includes(defaults.engine)) $("engine").value = defaults.engine;
+      $("engine").onchange = (e) => {
+        defaults.engine = e.target.value;
+        saveDefaults();
+        if (e.target.value === "manga") {
+          setStatus("Manga LaMa runs on the processor: a few seconds per bubble. The first clean downloads the model (about 200 MB).");
+        }
+      };
+
+      // Ctrl + Mouse Wheel: zoom picture instead of native browser page zoom
+      window.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.ctrlKey) {
+            e.preventDefault(); // Stop browser page zoom
+
+            if (!img) return;
+
+            const oldZoom = zoom;
+            // Smooth zoom step
+            const zoomDelta = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+            let newZoom = Math.min(4, Math.max(0.1, zoom * zoomDelta));
+            newZoom = Math.round(newZoom * 100) / 100;
+
+            if (newZoom === oldZoom) return;
+
+            const stageRect = stage.getBoundingClientRect();
+            const isOverStage =
+              e.clientX >= stageRect.left &&
+              e.clientX <= stageRect.right &&
+              e.clientY >= stageRect.top &&
+              e.clientY <= stageRect.bottom;
+
+            if (isOverStage) {
+              const mouseX = e.clientX - stageRect.left + stage.scrollLeft;
+              const mouseY = e.clientY - stageRect.top + stage.scrollTop;
+
+              zoom = newZoom;
+              $("zoom").value = Math.round(zoom * 100);
+              render();
+
+              const scaleRatio = newZoom / oldZoom;
+              stage.scrollLeft = mouseX * scaleRatio - (e.clientX - stageRect.left);
+              stage.scrollTop = mouseY * scaleRatio - (e.clientY - stageRect.top);
+            } else {
+              zoom = newZoom;
+              $("zoom").value = Math.round(zoom * 100);
+              render();
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      $("bRefresh").onclick = loadFonts;
+
+      /* ===== Brush: clean only the part you paint over ===== */
+      let paintMode = false;
+      let brushSize = 24;
+      let brushErase = false;
+      let maskCv = null;
+      let maskCtx = null;
+      let tintCv = null;
+      let tintCtx = null;
+      let maskDirty = false;
+      let cursorKey = "";
+
+      function resetPaint() {
+        cloneState = null;
+        cloneWork = null;
+        cloneStroke = null;
+        cloneSrc = null;
+        cloneOffset = null;
+        maskCv = null;
+        maskCtx = null;
+        tintCv = null;
+        tintCtx = null;
+        maskDirty = false;
+      }
+
+      function ensureMask() {
+        if (!img) return false;
+        if (maskCv && maskCv.width === img.naturalWidth && maskCv.height === img.naturalHeight) return true;
+        maskCv = document.createElement("canvas");
+        tintCv = document.createElement("canvas");
+        [maskCv, tintCv].forEach((c) => {
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+        });
+        maskCtx = maskCv.getContext("2d");
+        tintCtx = tintCv.getContext("2d");
+        return true;
+      }
+
+      // The white layer is sent to the cleaner; the red layer is only what you see on the page
+      function paintLayers(draw) {
+        [[maskCtx, "#ffffff"], [tintCtx, "#e11d48"]].forEach(([c, color]) => {
+          c.save();
+          c.globalCompositeOperation = brushErase ? "destination-out" : "source-over";
+          c.strokeStyle = color;
+          c.fillStyle = color;
+          c.lineWidth = brushSize;
+          c.lineCap = "round";
+          c.lineJoin = "round";
+          draw(c);
+          c.restore();
+        });
+      }
+
+      function startPaint(point) {
+        if (!ensureMask()) return;
+        drag = { mode: "paint", last: point };
+        paintLayers((c) => {
+          c.beginPath();
+          c.arc(point.x, point.y, brushSize / 2, 0, Math.PI * 2);
+          c.fill();
+        });
+        if (!brushErase) maskDirty = true;
+      }
+
+      function paintTo(point) {
+        if (!maskCtx) return;
+        const from = drag.last;
+        paintLayers((c) => {
+          c.beginPath();
+          c.moveTo(from.x, from.y);
+          c.lineTo(point.x, point.y);
+          c.stroke();
+        });
+        drag.last = point;
+      }
+
+      function updateBrushCursor() {
+        if (!paintMode) {
+          cv.style.cursor = "";
+          cursorKey = "";
+          return;
+        }
+        const d = Math.max(8, Math.min(120, Math.round(brushSize * zoom)));
+        const key = d + (cloneMode ? "c" : brushErase ? "e" : "p");
+        if (key === cursorKey) return;
+        cursorKey = key;
+        const r = d / 2;
+        const svg =
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}">` +
+          `<circle cx="${r}" cy="${r}" r="${r - 1}" fill="${cloneMode ? "rgba(14,165,233,0.10)" : "rgba(225,29,72,0.12)"}" ` +
+          `stroke="${cloneMode ? "#0284c7" : brushErase ? "#333333" : "#e11d48"}" stroke-width="1.5"/></svg>`;
+        cv.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r} ${r}, crosshair`;
+      }
+
+      function setPaintMode(on) {
+        paintMode = on;
+        $("brushBar").hidden = !on;
+        $("bBrush").classList.toggle("primary", on);
+        if (on) select(null);
+        updateBrushCursor();
+        render();
+      }
+
+      function setEraser(on) {
+        if (cloneMode) setClone(false);
+        brushErase = on;
+        $("bPaint").classList.toggle("primary", !on);
+        $("bErase").classList.toggle("primary", on);
+        updateBrushCursor();
+      }
+
+      function setBrushSize(size) {
+        brushSize = Math.max(4, Math.min(120, Math.round(size)));
+        $("brushSize").value = brushSize;
+        $("brushSizeVal").textContent = brushSize;
+        updateBrushCursor();
+      }
+
+
+      /* ===== Clone stamp: copy clean pixels from one spot over another, exactly ===== */
+      // Pixels are copied, never blended: whole-pixel offset, hard edge, so screentone dots stay
+      // sharp and keep their grid. Each stroke copies from the page as it was when the stroke began.
+      let cloneMode = false;
+      let cloneSrc = null; // {x, y} picked with Alt+click
+      let cloneOffset = null; // {dx, dy}: where it copies from, relative to where you paint
+      let cloneFresh = false; // a source was just picked; the next stroke sets the offset
+      let cloneBase = null; // the page when the stroke began (copied from)
+      let cloneWork = null; // preview of the page with the stroke so far
+      let cloneStroke = null; // the stroke's shape (white = covered)
+      let cloneArea = null; // area the stroke covers
+      let cloneState = null; // the page with every finished stroke, until the saved image is ready
+      let cloneLatestUrl = null;
+      let cloneHover = null;
+      let cloneTmp = null;
+
+      function setClone(on) {
+        cloneMode = on;
+        $("bClone").classList.toggle("primary", on);
+        $("bPaint").classList.toggle("primary", !on && !brushErase);
+        $("bErase").classList.toggle("primary", !on && brushErase);
+        $("cloneOpts").hidden = !on;
+        $("brushBar").classList.toggle("cloning", on);
+        if (on) {
+          setStatus(
+            cloneSrc
+              ? "Clone: paint to copy. Alt+click to pick a new spot to copy from."
+              : "Clone: Alt+click a clean spot to copy from, then paint over the text."
+          );
+        }
+        updateBrushCursor();
+        render();
+      }
+
+      const pageCanvas = (from) => {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        if (from) c.getContext("2d").drawImage(from, 0, 0);
+        return c;
+      };
+
+      /**
+       * Look a few pixels around the chosen source for the spot where the pattern lines up best
+       * with what is around the brush, so dots and lines continue exactly. Only the ring around
+       * the brush is compared: the middle is the text being covered.
+       */
+      function snapOffset(point, off) {
+        const S = 6; // search this many pixels each way
+        const inner = brushSize / 2;
+        const r = Math.round(inner + 10);
+        const W = 2 * r + 1;
+        const x0 = Math.round(point.x) - r;
+        const y0 = Math.round(point.y) - r;
+        const sx0 = x0 + off.dx - S;
+        const sy0 = y0 + off.dy - S;
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+        if (x0 < 0 || y0 < 0 || x0 + W > iw || y0 + W > ih) return off;
+        if (sx0 < 0 || sy0 < 0 || sx0 + W + 2 * S > iw || sy0 + W + 2 * S > ih) return off;
+        const g = cloneBase.getContext("2d", { willReadFrequently: true });
+        const lum = (data, n) => {
+          const out = new Float32Array(n);
+          for (let i = 0; i < n; i++) out[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114;
+          return out;
+        };
+        const tgt = lum(g.getImageData(x0, y0, W, W).data, W * W);
+        const SW = W + 2 * S;
+        const src = lum(g.getImageData(sx0, sy0, SW, SW).data, SW * SW);
+        const ring = [];
+        for (let y = 0; y < W; y++) {
+          for (let x = 0; x < W; x++) {
+            const d = Math.hypot(x - r, y - r);
+            if (d > inner + 1 && d <= r) ring.push(y * W + x);
+          }
+        }
+        let best = Infinity;
+        let bdx = 0;
+        let bdy = 0;
+        for (let dy = -S; dy <= S; dy++) {
+          for (let dx = -S; dx <= S; dx++) {
+            let sum = 0;
+            for (const i of ring) {
+              const y = (i / W) | 0;
+              const x = i - y * W;
+              const diff = tgt[i] - src[(y + dy + S) * SW + (x + dx + S)];
+              sum += diff * diff;
+              if (sum >= best) break;
+            }
+            // tiny preference for where you actually clicked, so flat areas don't wander
+            sum += (dx * dx + dy * dy) * 0.5;
+            if (sum < best) {
+              best = sum;
+              bdx = dx;
+              bdy = dy;
+            }
+          }
+        }
+        return { dx: off.dx + bdx, dy: off.dy + bdy };
+      }
+
+      function startClone(point, alt) {
+        if (!img) return;
+        if (alt) {
+          cloneSrc = { x: Math.round(point.x), y: Math.round(point.y) };
+          cloneFresh = true;
+          setStatus("Spot picked. Now paint over what you want to cover.");
+          return;
+        }
+        if (!cloneSrc) {
+          setStatus("Alt+click a clean spot first: that is where the clone copies from.");
+          return;
+        }
+        const current = cloneState && cloneState.width === img.naturalWidth ? cloneState : img;
+        cloneBase = pageCanvas(current);
+        if (cloneFresh || !$("cloneAligned").checked || !cloneOffset) {
+          let off = { dx: cloneSrc.x - Math.round(point.x), dy: cloneSrc.y - Math.round(point.y) };
+          if ($("cloneSnap").checked) off = snapOffset(point, off);
+          cloneOffset = off;
+          cloneFresh = false;
+        }
+        cloneWork = pageCanvas(current);
+        cloneStroke = pageCanvas(null);
+        cloneArea = null;
+        drag = { mode: "clone", last: point };
+        stampSegment(point, point);
+      }
+
+      function cloneTo(point) {
+        if (!cloneStroke) return;
+        stampSegment(drag.last, point);
+        drag.last = point;
+      }
+
+      function stampSegment(from, to) {
+        const r = brushSize / 2;
+        const m = cloneStroke.getContext("2d");
+        m.strokeStyle = m.fillStyle = "#fff";
+        m.lineWidth = brushSize;
+        m.lineCap = m.lineJoin = "round";
+        m.beginPath();
+        m.moveTo(from.x, from.y);
+        m.lineTo(to.x, to.y);
+        m.stroke();
+        m.beginPath();
+        m.arc(to.x, to.y, r, 0, Math.PI * 2);
+        m.fill();
+
+        // Only redo the preview where this piece of the stroke is
+        const x0 = Math.max(0, Math.floor(Math.min(from.x, to.x) - r - 2));
+        const y0 = Math.max(0, Math.floor(Math.min(from.y, to.y) - r - 2));
+        const x1 = Math.min(img.naturalWidth, Math.ceil(Math.max(from.x, to.x) + r + 2));
+        const y1 = Math.min(img.naturalHeight, Math.ceil(Math.max(from.y, to.y) + r + 2));
+        if (x1 <= x0 || y1 <= y0) return;
+        cloneArea = cloneArea
+          ? { x0: Math.min(cloneArea.x0, x0), y0: Math.min(cloneArea.y0, y0), x1: Math.max(cloneArea.x1, x1), y1: Math.max(cloneArea.y1, y1) }
+          : { x0, y0, x1, y1 };
+        const w = x1 - x0;
+        const h = y1 - y0;
+        if (!cloneTmp) cloneTmp = document.createElement("canvas");
+        if (cloneTmp.width < w || cloneTmp.height < h) {
+          cloneTmp.width = Math.max(cloneTmp.width, w);
+          cloneTmp.height = Math.max(cloneTmp.height, h);
+        }
+        const t = cloneTmp.getContext("2d");
+        t.globalCompositeOperation = "source-over";
+        t.clearRect(0, 0, w, h);
+        t.drawImage(cloneStroke, x0, y0, w, h, 0, 0, w, h);
+        t.globalCompositeOperation = "source-in";
+        t.drawImage(cloneBase, x0 + cloneOffset.dx, y0 + cloneOffset.dy, w, h, 0, 0, w, h);
+        const wk = cloneWork.getContext("2d");
+        wk.clearRect(x0, y0, w, h);
+        wk.drawImage(cloneBase, x0, y0, w, h, x0, y0, w, h);
+        wk.drawImage(cloneTmp, 0, 0, w, h, x0, y0, w, h);
+      }
+
+      /** Make the stroke permanent: copy the exact source pixels wherever the stroke covers. */
+      function finishClone() {
+        if (!cloneStroke || !cloneArea) {
+          cloneWork = null;
+          return;
+        }
+        const { x0, y0, x1, y1 } = cloneArea;
+        const w = x1 - x0;
+        const h = y1 - y0;
+        const out = pageCanvas(cloneBase);
+        const o = out.getContext("2d", { willReadFrequently: true });
+        const dst = o.getImageData(x0, y0, w, h);
+        const covered = cloneStroke.getContext("2d", { willReadFrequently: true }).getImageData(x0, y0, w, h).data;
+        // outside the page reads as fully transparent, and is skipped
+        const src = cloneBase.getContext("2d", { willReadFrequently: true }).getImageData(x0 + cloneOffset.dx, y0 + cloneOffset.dy, w, h).data;
+        const d = dst.data;
+        for (let i = 3; i < covered.length; i += 4) {
+          if (covered[i] >= 128 && src[i] > 0) {
+            d[i - 3] = src[i - 3];
+            d[i - 2] = src[i - 2];
+            d[i - 1] = src[i - 1];
+            d[i] = 255;
+          }
+        }
+        o.putImageData(dst, x0, y0);
+        cloneState = out;
+        cloneWork = null;
+        cloneStroke = null;
+        cloneBase = null;
+        render();
+
+        // Save it as the page image (same as a clean, so Undo clean and exporting just work)
+        undoStack.push({ url: baseURL, boxes: [] });
+        const url = out.toDataURL("image/png");
+        cloneLatestUrl = url;
+        setBase(url, () => {
+          if (cloneLatestUrl === url && !(drag && drag.mode === "clone")) cloneState = null;
+          render();
+        });
+      }
+
+      /** A ring with a cross where the clone copies from. */
+      function drawCloneSource() {
+        if (!cloneSrc) return;
+        const p = drag && drag.mode === "clone" ? drag.last : cloneHover;
+        const following = p && cloneOffset && !cloneFresh && $("cloneAligned").checked;
+        const x = following ? p.x + cloneOffset.dx : cloneSrc.x;
+        const y = following ? p.y + cloneOffset.dy : cloneSrc.y;
+        const r = brushSize / 2;
+        ctx.save();
+        ctx.lineWidth = 3 / zoom;
+        ctx.strokeStyle = "#ffffff";
+        const shape = () => {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.moveTo(x - r * 0.5, y);
+          ctx.lineTo(x + r * 0.5, y);
+          ctx.moveTo(x, y - r * 0.5);
+          ctx.lineTo(x, y + r * 0.5);
+          ctx.stroke();
+        };
+        shape();
+        ctx.lineWidth = 1.5 / zoom;
+        ctx.strokeStyle = "#0284c7";
+        shape();
+        ctx.restore();
+      }
+
+      cv.addEventListener("mousemove", (e) => {
+        if (!paintMode || !cloneMode || drag || !img) return;
+        cloneHover = pt(e);
+        scheduleRender();
+      });
+      cv.addEventListener("mouseleave", () => {
+        cloneHover = null;
+        if (paintMode && cloneMode) scheduleRender();
+      });
+      // Alt on its own must not move focus to the browser menu while cloning
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "Alt" && paintMode && cloneMode) e.preventDefault();
+      });
+
+      $("bClone").onclick = () => setClone(true);
+
+      $("bBrush").onclick = () => setPaintMode(!paintMode);
+      $("bDonePaint").onclick = () => setPaintMode(false);
+      $("bPaint").onclick = () => setEraser(false);
+      $("bErase").onclick = () => setEraser(true);
+      $("brushSize").oninput = (e) => setBrushSize(+e.target.value);
+      $("bClearPaint").onclick = () => {
+        resetPaint();
+        render();
+      };
+      $("bCleanPaint").onclick = () => cleanPainted();
+      window.addEventListener("keydown", (e) => {
+        if (!paintMode || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toLowerCase();
+        if (e.key === "[") setBrushSize(brushSize - 4);
+        else if (e.key === "]") setBrushSize(brushSize + 4);
+        else if (k === "p") setEraser(false);
+        else if (k === "e") setEraser(true);
+        else if (k === "s") setClone(true);
+      });
+
+      /** Send the painted area to the cleaner and replace the page with the result. */
+      function cleanPainted() {
+        if (!img || !maskCv || !maskDirty) {
+          setStatus("Paint over the text first.");
+          return Promise.resolve(false);
+        }
+        const pageIndex = cur;
+        return enqueue(() => cleanPaintedNow(pageIndex));
+      }
+
+      async function cleanPaintedNow(pageIndex, doneText = "Cleaned the painted area") {
+        if (cur !== pageIndex || !maskCv) {
+          setStatus("You switched pages, so that clean was skipped.");
+          return false;
+        }
+        setStatus("Cleaning painted area...");
+        try {
+          const flat = document.createElement("canvas");
+          flat.width = maskCv.width;
+          flat.height = maskCv.height;
+          const fctx = flat.getContext("2d");
+          fctx.fillStyle = "#000";
+          fctx.fillRect(0, 0, flat.width, flat.height);
+          fctx.drawImage(maskCv, 0, 0);
+
+          const response = await fetch("/api/clean_mask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image: baseURL,
+              mask: flat.toDataURL("image/png"),
+              engine: $("engine").value,
+              grow: Math.max(0, Math.min(15, Number($("brushGrow").value) || 0)),
+              texture: $("brushTexture").checked,
+            }),
+          });
+          if (!response.ok) throw new Error(await response.text());
+
+          const engineUsed = response.headers.get("X-Engine");
+          const areas = Number(response.headers.get("X-Regions")) || 0;
+          const cleanedUrl = await blobToURL(await response.blob());
+
+          if (cur !== pageIndex) {
+            setStatus("You switched pages while cleaning, so that result was discarded. Clean it again.");
+            return false;
+          }
+          if (!areas) {
+            setStatus("Nothing was painted.");
+            return false;
+          }
+
+          undoStack.push({ url: baseURL, boxes: [] });
+          resetPaint();
+          await new Promise((resolve) => setBase(cleanedUrl, resolve));
+
+          setStatus(doneText + engineNote(engineUsed));
+          return true;
+        } catch (err) {
+          setStatus("Cleaning failed: " + err.message);
+          return false;
+        }
+      }
+
+      /** Ask the server to find the text on THIS page and add it to the paint layer. */
+      async function detectIntoPaint(pageIndex) {
+        setStatus("Finding text on this page. The first time it also downloads the detection model, which can take a few minutes...");
+        const response = await fetch("/api/detect_text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: baseURL }),
+        });
+        if (!response.ok) throw new Error(await response.text());
+
+        const areas = Number(response.headers.get("X-Regions")) || 0;
+        const maskUrl = await blobToURL(await response.blob());
+        if (cur !== pageIndex) return -1; // you moved to another page while it was working
+        if (!areas) return 0;
+
+        // The server's mask is white on black. Turn the white into paint (white layer + red preview).
+        const maskImage = await loadEl(maskUrl);
+        const probe = document.createElement("canvas");
+        probe.width = maskImage.naturalWidth;
+        probe.height = maskImage.naturalHeight;
+        const pctx = probe.getContext("2d");
+        pctx.drawImage(maskImage, 0, 0);
+        const pixels = pctx.getImageData(0, 0, probe.width, probe.height);
+        const white = pctx.createImageData(probe.width, probe.height);
+        const red = pctx.createImageData(probe.width, probe.height);
+        // New image data starts fully transparent, so only the text pixels are written, one
+        // whole pixel at a time (bytes are R,G,B,A, read as one little-endian number)
+        const src = pixels.data;
+        const white32 = new Uint32Array(white.data.buffer);
+        const red32 = new Uint32Array(red.data.buffer);
+        const RED = ((255 << 24) | (72 << 16) | (29 << 8) | 225) >>> 0;
+        for (let p = 0, i = 0; i < src.length; p++, i += 4) {
+          if (src[i] > 127) {
+            white32[p] = 0xffffffff;
+            red32[p] = RED;
+          }
+        }
+        ensureMask();
+        [[white, maskCtx], [red, tintCtx]].forEach(([data, target]) => {
+          const layer = document.createElement("canvas");
+          layer.width = probe.width;
+          layer.height = probe.height;
+          layer.getContext("2d").putImageData(data, 0, 0);
+          target.drawImage(layer, 0, 0);
+        });
+        maskDirty = true;
+        return areas;
+      }
+
+      /** Detect the text on this page and clean it. Works on the current page only. */
+      function autoCleanPage() {
+        if (!img || cur < 0) return Promise.resolve(false);
+        const pageIndex = cur;
+        return enqueue(async () => {
+          if (cur !== pageIndex) {
+            setStatus("You switched pages, so that clean was skipped.");
+            return false;
+          }
+          try {
+            const areas = await detectIntoPaint(pageIndex);
+            if (areas === -1) {
+              setStatus("You switched pages while it was working, so that result was discarded.");
+              return false;
+            }
+            if (!areas) {
+              setStatus("No text was found on this page.");
+              return false;
+            }
+            setStatus(`Found text in ${areas} ${areas === 1 ? "area" : "areas"}. Cleaning...`);
+            return await cleanPaintedNow(pageIndex, `Auto cleaned this page (${areas} text ${areas === 1 ? "area" : "areas"})`);
+          } catch (err) {
+            setStatus("Auto clean failed: " + err.message);
+            return false;
+          }
+        });
+      }
+
+      $("bAutoClean").onclick = () => autoCleanPage();
+      $("bDetectText").onclick = () => {
+        if (!img || cur < 0) return;
+        const pageIndex = cur;
+        enqueue(async () => {
+          try {
+            const areas = await detectIntoPaint(pageIndex);
+            if (areas === -1) setStatus("You switched pages while it was working, so that result was discarded.");
+            else if (!areas) setStatus("No text was found on this page.");
+            else setStatus(`Found text in ${areas} ${areas === 1 ? "area" : "areas"}. Fix it with Paint and Erase, then press Clean painted area.`);
+            render();
+          } catch (err) {
+            setStatus("Detecting text failed: " + err.message);
+          }
+        });
+      };
+
+      /* ===== Tabs ===== */
+      function showTab(which) {
+        $("tabDetail").hidden = which !== "detail";
+        $("tabStorage").hidden = which !== "storage";
+        $("tabImages").hidden = which !== "images";
+        [["detail", "tabDetailBtn"], ["storage", "tabStorageBtn"], ["images", "tabImagesBtn"]].forEach(([name, id]) => {
+          $(id).classList.toggle("primary", which === name);
+          $(id).setAttribute("aria-selected", String(which === name));
+        });
+        if (which === "storage") renderStore();
+      }
+      $("tabDetailBtn").onclick = () => showTab("detail");
+      $("tabStorageBtn").onclick = () => showTab("storage");
+      $("tabImagesBtn").onclick = () => showTab("images");
+
+      /* ===== Text Storage: every OCR result becomes one line here ===== */
+      let textStore = [];
+      let storeSeq = 1;
+      try {
+        textStore = JSON.parse(localStorage.getItem("tsStore") || "[]");
+        storeSeq = textStore.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+      } catch (e) {
+        textStore = [];
+      }
+      const saveStore = () => {
+        try {
+          localStorage.setItem("tsStore", JSON.stringify(textStore));
+        } catch (e) {}
+      };
+
+      // Resize every row in three passes (all writes, one read pass, all writes) so the browser lays the
+      // page out once, not once per row.
+      function sizeStoreRows() {
+        const areas = [...$("storeList").querySelectorAll("textarea")];
+        areas.forEach((t) => {
+          t.style.height = "auto";
+        });
+        const heights = areas.map((t) => t.scrollHeight + 2);
+        areas.forEach((t, i) => {
+          t.style.height = heights[i] + "px";
+        });
+      }
+
+      // The list is only built while the Text Storage tab is open; otherwise it is marked stale and
+      // built once when the tab opens.
+      let storeDirty = true;
+      function renderStore() {
+        $("tabStorageBtn").textContent = textStore.length
+          ? `Text Storage (${textStore.length})`
+          : "Text Storage";
+        if ($("tabStorage").hidden) {
+          storeDirty = true;
+          return;
+        }
+        storeDirty = false;
+
+        const fragment = document.createDocumentFragment();
+        textStore.forEach((row) => {
+          const item = document.createElement("div");
+          item.className = "store-row";
+
+          const tag = document.createElement("span");
+          tag.className = "store-tag";
+          tag.textContent = "p" + row.page;
+          tag.title = row.pageName || "";
+
+          const input = document.createElement("textarea");
+          input.rows = 1;
+          input.value = row.text;
+          input.oninput = () => {
+            row.text = input.value;
+            saveStore();
+            input.style.height = "auto";
+            input.style.height = input.scrollHeight + 2 + "px";
+          };
+
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "×";
+          del.title = "Delete line";
+          del.setAttribute("aria-label", "Delete line");
+          del.onclick = () => {
+            textStore = textStore.filter((r) => r !== row);
+            saveStore();
+            renderStore();
+          };
+
+          item.append(tag, input, del);
+          fragment.append(item);
+        });
+        $("storeList").replaceChildren(fragment);
+        sizeStoreRows();
+      }
+
+      /** Add (or update, if this box was read before) the stored line for a box. */
+      function addToStorage(box, text, pageIndex) {
+        const line = (text || "").replace(/\s*\n\s*/g, " ").trim();
+        if (!line) return;
+        let row = textStore.find((r) => r.id === box.storeId);
+        if (row) {
+          row.text = line;
+        } else {
+          const page = pages[pageIndex];
+          row = { id: storeSeq++, page: pageIndex + 1, pageName: page ? page.file.name : "", text: line };
+          box.storeId = row.id;
+          textStore.push(row);
+        }
+        saveStore();
+        renderStore();
+      }
+
+      /** The text that Copy all puts on the clipboard: one line per bubble, with a "Page X" line before each page. */
+      function buildStoreText(rows, withPageLines) {
+        const ordered = [...rows].sort((a, b) => a.page - b.page); // pages in order; bubbles keep their reading order
+        const lines = [];
+        let lastPage = null;
+        for (const row of ordered) {
+          if (withPageLines && row.page !== lastPage) {
+            lines.push(`Page ${row.page}`);
+            lastPage = row.page;
+          }
+          lines.push(row.text);
+        }
+        return lines.join("\n");
+      }
+
+      $("bStoreCopy").onclick = async () => {
+        if (!textStore.length) return;
+        try {
+          await navigator.clipboard.writeText(buildStoreText(textStore, $("storePageLines").checked));
+          const pageCount = new Set(textStore.map((r) => r.page)).size;
+          setStatus(`Copied ${textStore.length} ${textStore.length === 1 ? "line" : "lines"} from ${pageCount} ${pageCount === 1 ? "page" : "pages"}.`);
+        } catch (err) {
+          setStatus("Could not copy: " + err.message);
+        }
+      };
+      $("storePageLines").checked = defaults.pageLines !== false;
+      $("storePageLines").onchange = (e) => {
+        defaults.pageLines = e.target.checked;
+        saveDefaults();
+      };
+      $("bStoreClear").onclick = () => {
+        if (!textStore.length) return;
+        if (!confirm("Delete all stored lines?")) return;
+        textStore = [];
+        saveStore();
+        renderStore();
+      };
+      renderStore();
+
+      /* ===== Pictures: a saved library, and pictures placed on pages ===== */
+      function isImage(b) {
+        return b.kind === "image";
+      }
+      function textBoxes() {
+        return boxes.filter((b) => !isImage(b));
+      }
+
+      const libImages = new Map(); // picture address -> Image element
+      function loadLibImage(url) {
+        return new Promise((resolve) => {
+          let im = libImages.get(url);
+          if (!im) {
+            im = new Image();
+            libImages.set(url, im);
+            im.src = url;
+          }
+          if (im.complete && im.naturalWidth) return resolve(im);
+          im.addEventListener("load", () => resolve(im));
+          im.addEventListener("error", () => resolve(null));
+        });
+      }
+
+      /** Draw one placed picture: crop, flip, tone changes, opacity, rotation. */
+      function drawImageBox(b) {
+        let im = libImages.get(b.src);
+        if (!im) {
+          loadLibImage(b.src).then(() => render());
+          return;
+        }
+        if (!im.complete || !im.naturalWidth) return;
+        withRot(b, () => {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, Math.max(0.05, b.opacity / 100));
+          const tone = [];
+          if (b.gray) tone.push("grayscale(1)");
+          if (b.bright) tone.push(`brightness(${1 + b.bright / 100})`);
+          if (b.contrast) tone.push(`contrast(${1 + b.contrast / 100})`);
+          if (tone.length) ctx.filter = tone.join(" ");
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+          ctx.scale(b.flipX ? -1 : 1, b.flipY ? -1 : 1);
+          const nw = im.naturalWidth;
+          const nh = im.naturalHeight;
+          const sx = (nw * b.crop.l) / 100;
+          const sy = (nh * b.crop.t) / 100;
+          ctx.drawImage(im, sx, sy, nw - sx - (nw * b.crop.r) / 100, nh - sy - (nh * b.crop.b) / 100, -b.w / 2, -b.h / 2, b.w, b.h);
+          ctx.restore();
+        });
+      }
+
+      function fillImagePanel(b) {
+        $("i_opacity").value = b.opacity;
+        $("i_rot").value = b.rot;
+        $("i_bright").value = b.bright;
+        $("i_contrast").value = b.contrast;
+        $("i_gray").checked = b.gray;
+        $("i_lock").checked = b.lock;
+        ["l", "t", "r", "b"].forEach((k) => ($("i_crop_" + k).value = b.crop[k]));
+      }
+      function readImagePanel() {
+        if (!sel || !isImage(sel)) return;
+        const num = (id, lo, hi, fallback) => Math.min(hi, Math.max(lo, Number($(id).value) || fallback));
+        sel.opacity = num("i_opacity", 5, 100, 100);
+        sel.rot = num("i_rot", -180, 180, 0);
+        sel.bright = num("i_bright", -100, 100, 0);
+        sel.contrast = num("i_contrast", -100, 100, 0);
+        sel.gray = $("i_gray").checked;
+        sel.lock = $("i_lock").checked;
+        ["l", "t", "r", "b"].forEach((k) => (sel.crop[k] = num("i_crop_" + k, 0, 45, 0)));
+        render();
+      }
+      ["i_opacity", "i_rot", "i_bright", "i_contrast", "i_gray", "i_lock", "i_crop_l", "i_crop_r", "i_crop_t", "i_crop_b"].forEach((id) =>
+        $(id).addEventListener("input", () => {
+          snapshot("image:" + id);
+          readImagePanel();
+        })
+      );
+      $("i_flipX").onclick = () => {
+        if (sel && isImage(sel)) {
+          sel.flipX = !sel.flipX;
+          render();
+        }
+      };
+      $("i_flipY").onclick = () => {
+        if (sel && isImage(sel)) {
+          sel.flipY = !sel.flipY;
+          render();
+        }
+      };
+      $("i_rot0").onclick = () => {
+        if (sel && isImage(sel)) {
+          sel.rot = 0;
+          $("i_rot").value = 0;
+          render();
+        }
+      };
+      $("iDup").onclick = () => $("bDup").click();
+      $("iDel").onclick = () => $("bDel").click();
+
+      /** Put a saved picture in the middle of the page you are on. */
+      function placeImage(item) {
+        if (!img || cur < 0) {
+          setStatus("Open a folder of pages first.");
+          return;
+        }
+        const natW = item.width || 300;
+        const natH = item.height || 300;
+        const w = Math.max(20, Math.min(natW, Math.round(img.naturalWidth * 0.3)));
+        const h = Math.max(20, Math.round((w * natH) / natW));
+        const picture = Object.assign(
+          newBox({ x: Math.round((img.naturalWidth - w) / 2), y: Math.round((img.naturalHeight - h) / 2), w, h }),
+          { kind: "image", src: item.url, name: item.name, opacity: 100, flipX: false, flipY: false, gray: false,
+            bright: 0, contrast: 0, crop: { l: 0, t: 0, r: 0, b: 0 }, lock: true, text: "", clear: "none" }
+        );
+        snapshot();
+        boxes.push(picture);
+        showTab("detail");
+        select(picture);
+        render();
+      }
+
+      let libraryItems = [];
+      function renderLibrary() {
+        const grid = $("libGrid");
+        grid.innerHTML = "";
+        libraryItems.forEach((item) => {
+          const cell = document.createElement("div");
+          cell.className = "lib-item";
+          cell.title = `${item.name} (click to place on this page)`;
+          const pic = document.createElement("img");
+          pic.src = item.thumb;
+          pic.alt = item.name;
+          pic.loading = "lazy";
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "lib-del danger";
+          del.textContent = "×";
+          del.title = "Remove from the library";
+          del.setAttribute("aria-label", "Remove " + item.name);
+          del.onclick = async (e) => {
+            e.stopPropagation();
+            if (!confirm(`Remove "${item.name}" from the library?`)) return;
+            await fetch("/api/library/delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: item.id }),
+            });
+            refreshLibrary();
+          };
+          cell.onclick = () => placeImage(item);
+          cell.append(pic, del);
+          grid.append(cell);
+        });
+      }
+      async function refreshLibrary() {
+        try {
+          const response = await fetch("/api/library");
+          libraryItems = response.ok ? await response.json() : [];
+        } catch (err) {
+          libraryItems = [];
+        }
+        renderLibrary();
+      }
+      $("libFile").onchange = async (e) => {
+        const files = [...e.target.files];
+        e.target.value = "";
+        if (!files.length) return;
+        let added = 0;
+        const skipped = [];
+        for (const file of files) {
+          setStatus(`Saving ${file.name}...`);
+          try {
+            const response = await fetch("/api/library", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: file.name, data: await readURL(file) }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            added++;
+          } catch (err) {
+            skipped.push(`${file.name} (${err.message})`);
+          }
+        }
+        await refreshLibrary();
+        setStatus(`Saved ${added} ${added === 1 ? "image" : "images"} to the library.` + (skipped.length ? ` Skipped: ${skipped.join("; ")}` : ""));
+      };
+      $("libMatch").checked = defaults.match !== false;
+      $("libMatch").onchange = (e) => {
+        defaults.match = e.target.checked;
+        saveDefaults();
+      };
+
+      // Escape deselects the current box, which brings the defaults back
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && paintMode) {
+          setPaintMode(false);
+          return;
+        }
+        if (e.key !== "Escape" || $("keysDlg").open) return;
+        // First Esc leaves the text field (the box stays selected), the next one deselects
+        if (isTyping()) {
+          if (document.activeElement.id === "pageNum") return; // it handles its own Esc
+          document.activeElement.blur();
+          return;
+        }
+        if (!sel) return;
+        select(null);
+        render();
+      });
+
+      if (!["auto", "dark", "light", "all"].includes(defaults.cmode)) defaults.cmode = "auto";
+      $("dCmode").value = defaults.cmode;
+      $("dCmode").onchange = (e) => {
+        defaults.cmode = e.target.value;
+        saveDefaults();
+      };
+      $("dOutline").value = defaults.outline || 0;
+      $("dOutline").oninput = (e) => {
+        defaults.outline = Math.min(30, Math.max(0, +e.target.value || 0));
+        saveDefaults();
+      };
+      $("dOutlineColor").value = defaults.outlineColor || "#ffffff";
+      $("dOutlineColor").oninput = (e) => {
+        defaults.outlineColor = e.target.value;
+        saveDefaults();
+      };
+
+      $("dUpper").checked = defaults.upper;
+      $("dUpper").onchange = (e) => {
+        defaults.upper = e.target.checked;
+        saveDefaults();
+      };
+
+      $("autoOcr").checked = !!defaults.auto;
+      $("autoOcr").onchange = (e) => {
+        defaults.auto = e.target.checked;
+        saveDefaults();
+      };
+
+      for (const [key, label] of Object.entries(TYPES)) {
+        $("newType").add(new Option(label, key));
+        $("f_type").add(new Option(label, key));
+      }
+
+      loadFonts();
+    </script>
+  </body>
+</html>
+

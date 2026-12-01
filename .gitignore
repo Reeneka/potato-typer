@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.before-*
+
+# Fonts are not redistributed (several are commercial / personal-use only)
+fonts/*
+!fonts/PUT-FONTS-HERE.txt
+font-showcase.html
